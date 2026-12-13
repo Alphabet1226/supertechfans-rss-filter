@@ -3,30 +3,33 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SuperTechFans HN 精准单段拦截 RSS</title>
+  <title>SuperTechFans HN 屏蔽词管理台</title>
   <style>
     :root {
-      --bg: #f6f5f2;
+      --bg: #f5f4f0;
       --surface: #ffffff;
-      --surface-subtle: #faf9f7;
-      --border: rgba(24, 24, 27, 0.09);
+      --surface-subtle: #faf9f6;
+      --surface-hover: #f3f1ec;
+      --border: rgba(24, 24, 27, 0.085);
       --border-strong: rgba(24, 24, 27, 0.16);
       --text: #18181b;
       --text-secondary: #52525b;
       --text-muted: #71717a;
       --accent: #ea580c;
       --accent-hover: #c2410c;
-      --accent-soft: rgba(234, 88, 12, 0.09);
+      --accent-soft: rgba(234, 88, 12, 0.1);
       --danger: #dc2626;
       --danger-soft: rgba(220, 38, 38, 0.09);
       --success: #059669;
       --success-soft: rgba(5, 150, 105, 0.1);
-      --regex: #6d28d9;
-      --regex-soft: rgba(109, 40, 217, 0.09);
+      --purple: #6d28d9;
+      --purple-soft: rgba(109, 40, 217, 0.1);
+      --blue: #2563eb;
+      --blue-soft: rgba(37, 99, 235, 0.1);
       --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
-      --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.045), 0 1px 3px rgba(0, 0, 0, 0.03);
-      --radius-lg: 16px;
-      --radius-md: 11px;
+      --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.045), 0 1px 3px rgba(0, 0, 0, 0.03);
+      --radius-lg: 18px;
+      --radius-md: 12px;
       --radius-sm: 8px;
       --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -34,31 +37,32 @@
 
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #111113;
+        --bg: #0f0f11;
         --surface: #18181b;
-        --surface-subtle: #1f1f23;
-        --border: rgba(255, 255, 255, 0.09);
+        --surface-subtle: #202024;
+        --surface-hover: #27272c;
+        --border: rgba(255, 255, 255, 0.085);
         --border-strong: rgba(255, 255, 255, 0.17);
         --text: #f4f4f5;
         --text-secondary: #a1a1aa;
         --text-muted: #71717a;
         --accent: #fb923c;
         --accent-hover: #f97316;
-        --accent-soft: rgba(251, 146, 60, 0.14);
+        --accent-soft: rgba(251, 146, 60, 0.15);
         --danger: #f87171;
-        --danger-soft: rgba(248, 113, 113, 0.14);
+        --danger-soft: rgba(248, 113, 113, 0.15);
         --success: #34d399;
-        --success-soft: rgba(52, 211, 153, 0.14);
-        --regex: #a78bfa;
-        --regex-soft: rgba(167, 139, 250, 0.14);
+        --success-soft: rgba(52, 211, 153, 0.15);
+        --purple: #a78bfa;
+        --purple-soft: rgba(167, 139, 250, 0.15);
+        --blue: #60a5fa;
+        --blue-soft: rgba(96, 165, 250, 0.15);
         --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
-        --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.35);
+        --shadow-md: 0 12px 34px rgba(0, 0, 0, 0.38);
       }
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     html, body {
       margin: 0;
@@ -71,13 +75,18 @@
     }
 
     .container {
-      max-width: 900px;
+      max-width: 920px;
       margin: 0 auto;
-      padding: 36px 20px 72px;
+      padding: 32px 20px 76px;
     }
 
-    header {
-      margin-bottom: 24px;
+    .topbar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
     }
 
     .eyebrow {
@@ -86,12 +95,11 @@
       gap: 7px;
       font-size: 12px;
       font-weight: 600;
-      letter-spacing: 0.02em;
       color: var(--accent);
       background: var(--accent-soft);
       padding: 4px 10px;
       border-radius: 999px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     .eyebrow-dot {
@@ -102,8 +110,8 @@
     }
 
     h1 {
-      margin: 0 0 8px;
-      font-size: clamp(24px, 3.6vw, 31px);
+      margin: 0 0 6px;
+      font-size: clamp(23px, 3.4vw, 30px);
       font-weight: 700;
       letter-spacing: -0.025em;
       line-height: 1.25;
@@ -111,8 +119,46 @@
 
     .subtitle {
       margin: 0;
-      font-size: 15px;
+      font-size: 14.5px;
       color: var(--text-secondary);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .sync-pill.saved {
+      color: var(--success);
+      border-color: transparent;
+      background: var(--success-soft);
+    }
+
+    .sync-pill.saving {
+      color: var(--accent);
+      border-color: transparent;
+      background: var(--accent-soft);
+    }
+
+    .sync-pill.error {
+      color: var(--danger);
+      border-color: transparent;
+      background: var(--danger-soft);
     }
 
     .card {
@@ -124,231 +170,33 @@
       margin-bottom: 20px;
     }
 
-    .section-label {
+    .rss-banner {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 8px;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 16px 20px;
     }
 
-    .section-label label,
-    .section-title {
-      font-size: 14px;
+    .rss-banner-left {
+      min-width: 0;
+      flex: 1 1 320px;
+    }
+
+    .rss-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .rss-url-text {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
       font-weight: 600;
       color: var(--text);
-    }
-
-    .hint {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .field-group {
-      margin-bottom: 20px;
-    }
-
-    .field-group:last-child {
-      margin-bottom: 0;
-    }
-
-    .chip-box {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 7px;
-      min-height: 46px;
-      padding: 7px 10px;
-      background: var(--surface-subtle);
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius-md);
-      transition: border-color 0.16s ease, box-shadow 0.16s ease;
-      cursor: text;
-    }
-
-    .chip-box:focus-within {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px var(--accent-soft);
-    }
-
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 3px 8px 3px 10px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 500;
-      line-height: 1.35;
-      background: var(--danger-soft);
-      color: var(--danger);
-      max-width: 100%;
-    }
-
-    .chip.regex {
-      font-family: var(--font-mono);
-      font-size: 12px;
-      background: var(--regex-soft);
-      color: var(--regex);
-    }
-
-    .chip.allow {
-      background: var(--success-soft);
-      color: var(--success);
-    }
-
-    .chip button {
-      border: none;
-      background: transparent;
-      color: inherit;
-      opacity: 0.72;
-      cursor: pointer;
-      padding: 0 2px;
-      font-size: 15px;
-      line-height: 1;
-      border-radius: 50%;
-    }
-
-    .chip button:hover {
-      opacity: 1;
-    }
-
-    .chip-input {
-      flex: 1 1 180px;
-      min-width: 140px;
-      border: none;
-      outline: none;
-      background: transparent;
-      color: var(--text);
-      font-size: 14px;
-      font-family: inherit;
-      padding: 4px 2px;
-    }
-
-    .chip-input::placeholder {
-      color: var(--text-muted);
-    }
-
-    .chip-actions {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-top: 8px;
-      flex-wrap: wrap;
-    }
-
-    .quick-tags {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .quick-tag {
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text-secondary);
-      border-radius: 999px;
-      padding: 2px 9px;
-      font-size: 12px;
-      cursor: pointer;
-      transition: all 0.14s ease;
-    }
-
-    .quick-tag:hover {
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-
-    .controls-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 16px 0;
-      border-top: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
-      margin: 20px 0;
-    }
-
-    .segmented {
-      display: inline-flex;
-      padding: 3px;
-      background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      gap: 2px;
-    }
-
-    .segmented button {
-      border: none;
-      background: transparent;
-      color: var(--text-secondary);
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 500;
-      padding: 6px 13px;
-      border-radius: 7px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .segmented button.active {
-      background: var(--surface);
-      color: var(--text);
-      box-shadow: var(--shadow-sm);
-    }
-
-    .toggles {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-    }
-
-    .toggle-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-size: 13px;
-      color: var(--text-secondary);
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .toggle-item input {
-      accent-color: var(--accent);
-      width: 15px;
-      height: 15px;
-      cursor: pointer;
-    }
-
-    .url-panel {
-      background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 14px;
-    }
-
-    .url-display {
-      width: 100%;
-      font-family: var(--font-mono);
-      font-size: 13px;
-      color: var(--text);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 10px 12px;
-      outline: none;
-      margin-bottom: 12px;
-    }
-
-    .btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
+      word-break: break-all;
     }
 
     .btn {
@@ -356,15 +204,16 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      border-radius: 9px;
+      border-radius: 10px;
       font-family: inherit;
       font-size: 13.5px;
       font-weight: 600;
-      padding: 9px 16px;
+      padding: 9px 15px;
       cursor: pointer;
       text-decoration: none;
       transition: all 0.15s ease;
       border: 1px solid transparent;
+      white-space: nowrap;
     }
 
     .btn-primary {
@@ -372,9 +221,7 @@
       color: #ffffff;
     }
 
-    .btn-primary:hover {
-      background: var(--accent-hover);
-    }
+    .btn-primary:hover { background: var(--accent-hover); }
 
     .btn-secondary {
       background: var(--surface);
@@ -387,40 +234,242 @@
       color: var(--accent);
     }
 
-    .btn-ghost {
-      background: transparent;
-      color: var(--text-muted);
-      padding: 6px 10px;
+    .btn-sm {
+      padding: 6px 11px;
       font-size: 12.5px;
-      font-weight: 500;
+      border-radius: 8px;
     }
 
-    .btn-ghost:hover {
+    /* Auth Gate */
+    .auth-card {
+      max-width: 460px;
+      margin: 40px auto 0;
+      padding: 28px;
+    }
+
+    .auth-card h2 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      letter-spacing: -0.015em;
+    }
+
+    .auth-form {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .text-input {
+      flex: 1;
+      min-width: 0;
+      height: 42px;
+      padding: 0 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .text-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .error-msg {
+      margin-top: 10px;
+      font-size: 13px;
       color: var(--danger);
+      min-height: 18px;
+    }
+
+    /* Rule Editor */
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .hint {
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .add-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .rules-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 36px;
+    }
+
+    .rule-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 8px 6px 11px;
+      border-radius: 999px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 13.5px;
+      font-weight: 500;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+
+    .rule-chip.allow {
+      background: var(--success-soft);
+      color: var(--success);
+    }
+
+    .rule-chip.disabled {
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      border-color: var(--border);
+      text-decoration: line-through;
+      opacity: 0.72;
+    }
+
+    .rule-chip .rule-text {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .rule-chip .rule-kind {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.06);
+      color: inherit;
+    }
+
+    .rule-chip .rule-del {
+      border: none;
+      background: transparent;
+      color: inherit;
+      opacity: 0.65;
+      cursor: pointer;
+      padding: 0 3px;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .rule-chip .rule-del:hover { opacity: 1; }
+
+    .empty-chips {
+      font-size: 13px;
+      color: var(--text-muted);
+      padding: 6px 2px;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 20px 0;
+    }
+
+    .toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px 20px;
+    }
+
+    .toggle-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-item input {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
     }
 
     /* Preview Panel */
-    .preview-header {
+    .date-pills {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      gap: 8px;
       margin-bottom: 16px;
+    }
+
+    .date-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .date-pill:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .date-pill.active {
+      background: var(--text);
+      color: var(--surface);
+      border-color: var(--text);
+    }
+
+    .date-pill .pill-count {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .date-pill.active .pill-count {
+      background: rgba(255, 255, 255, 0.22);
+      color: inherit;
     }
 
     .stats-strip {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 10px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
 
     .stat-card {
       background: var(--surface-subtle);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
-      padding: 12px 14px;
+      padding: 12px 15px;
     }
 
     .stat-label {
@@ -436,20 +485,24 @@
       letter-spacing: -0.02em;
     }
 
-    .stat-value.blocked {
-      color: var(--danger);
-    }
+    .stat-value.blocked { color: var(--danger); }
+    .stat-value.kept { color: var(--success); }
 
-    .stat-value.kept {
-      color: var(--success);
+    .tabs-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
     }
 
     .tabs {
       display: inline-flex;
-      gap: 6px;
+      gap: 4px;
       background: var(--surface-subtle);
       padding: 3px;
-      border-radius: 9px;
+      border-radius: 10px;
       border: 1px solid var(--border);
     }
 
@@ -459,9 +512,9 @@
       color: var(--text-secondary);
       font-family: inherit;
       font-size: 13px;
-      font-weight: 500;
-      padding: 6px 12px;
-      border-radius: 6px;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 7px;
       cursor: pointer;
     }
 
@@ -477,45 +530,69 @@
       gap: 10px;
     }
 
-    .blocked-item {
+    .blocked-card {
       border: 1px solid var(--border);
-      border-left: 3px solid var(--danger);
+      border-left: 3.5px solid var(--danger);
       background: var(--surface-subtle);
-      border-radius: var(--radius-sm);
-      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
     }
 
-    .blocked-meta {
+    .blocked-badges {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-bottom: 6px;
+      gap: 7px;
+      margin-bottom: 7px;
     }
 
     .badge {
-      display: inline-block;
-      padding: 1px 7px;
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
       border-radius: 999px;
       font-size: 11.5px;
       font-weight: 600;
-      background: var(--danger-soft);
-      color: var(--danger);
     }
 
     .badge-rule {
       font-family: var(--font-mono);
-      background: var(--accent-soft);
-      color: var(--accent);
+      background: var(--danger-soft);
+      color: var(--danger);
     }
 
-    .blocked-text {
-      font-size: 14px;
+    .badge-loc {
+      background: var(--blue-soft);
+      color: var(--blue);
+    }
+
+    .badge-idx {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .blocked-title {
+      font-size: 15px;
+      font-weight: 650;
       color: var(--text);
+      margin: 0 0 6px;
+      line-height: 1.4;
+    }
+
+    .blocked-excerpt {
       margin: 0;
-      word-break: break-word;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    .blocked-excerpt mark {
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-weight: 600;
+      padding: 0 3px;
+      border-radius: 4px;
     }
 
     .article-preview {
@@ -523,69 +600,37 @@
       line-height: 1.75;
       color: var(--text);
       border-top: 1px solid var(--border);
-      padding-top: 16px;
+      padding-top: 14px;
     }
 
-    .article-preview h1 {
-      font-size: 20px;
-      margin: 0 0 12px;
-    }
-
+    .article-preview h1 { font-size: 19px; margin: 0 0 12px; }
     .article-preview h2 {
-      font-size: 16.5px;
+      font-size: 16px;
       margin: 24px 0 8px;
       padding-top: 16px;
       border-top: 1px solid var(--border);
     }
-
     .article-preview h3 {
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
       color: var(--text-muted);
       margin: 12px 0 6px;
     }
-
-    .article-preview p {
-      margin: 8px 0;
-      color: var(--text);
-    }
-
-    .article-preview ol,
-    .article-preview ul {
-      padding-left: 20px;
-      margin: 8px 0 12px;
-    }
-
-    .article-preview li {
-      margin-bottom: 6px;
-    }
-
-    .article-preview a {
-      color: var(--accent);
-      text-decoration: none;
-      word-break: break-all;
-    }
-
-    .article-preview a:hover {
-      text-decoration: underline;
-    }
-
-    .article-preview a.anchor {
-      display: none;
-    }
+    .article-preview p { margin: 8px 0; }
+    .article-preview ol, .article-preview ul { padding-left: 20px; margin: 8px 0 12px; }
+    .article-preview li { margin-bottom: 6px; }
+    .article-preview a { color: var(--accent); text-decoration: none; word-break: break-all; }
+    .article-preview a:hover { text-decoration: underline; }
+    .article-preview a.anchor { display: none; }
 
     .empty-state {
       text-align: center;
-      padding: 36px 16px;
+      padding: 34px 16px;
       color: var(--text-muted);
       font-size: 14px;
     }
 
-    .status-note {
-      font-size: 12.5px;
-      color: var(--text-muted);
-      margin-top: 10px;
-    }
+    .hidden { display: none !important; }
 
     footer {
       text-align: center;
@@ -594,201 +639,185 @@
       margin-top: 28px;
     }
 
-    footer a {
-      color: var(--text-secondary);
-      text-decoration: none;
-    }
-
-    footer a:hover {
-      text-decoration: underline;
-    }
+    footer a { color: var(--text-secondary); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
 
     @media (max-width: 640px) {
-      .container {
-        padding: 22px 14px 56px;
-      }
-      .card {
-        padding: 18px 16px;
-      }
-      .stats-strip {
-        grid-template-columns: 1fr;
-      }
+      .container { padding: 20px 14px 56px; }
+      .card { padding: 18px 16px; }
+      .stats-strip { grid-template-columns: 1fr; }
+      .add-row, .auth-form { flex-direction: column; }
     }
   </style>
 </head>
 <body>
   <main class="container">
-    <header>
-      <div class="eyebrow">
-        <span class="eyebrow-dot"></span>
-        SuperTechFans · 每日合并版 · 单段精准过滤
+    <div class="topbar">
+      <div>
+        <div class="eyebrow">
+          <span class="eyebrow-dot"></span>
+          SuperTechFans · 每日合并版 · 云端屏蔽词管理
+        </div>
+        <h1>Hacker News 整篇精准屏蔽台</h1>
+        <p class="subtitle">固定单一 RSS 链接，云端维护屏蔽词；命中关键词自动整块移除对应文章、导读与全部评论。</p>
       </div>
-      <h1>Hacker News 摘要关键词拦截器</h1>
-      <p class="subtitle">不按天屏蔽整期内容，只精准剔除命中关键词的单个段落或评论条目，实时输出标准 RSS。</p>
-    </header>
-
-    <section class="card">
-      <div class="field-group">
-        <div class="section-label">
-          <label for="blockInput">拦截关键词（支持普通词与 <code>/正则/</code>）</label>
-          <span class="hint">回车或逗号添加，支持一次粘贴多词</span>
-        </div>
-        <div class="chip-box" id="blockBox">
-          <input id="blockInput" class="chip-input" type="text" placeholder="输入关键词后回车，例如：OpenAI、加密货币、/GPT-\d/i" autocomplete="off" />
-        </div>
-        <div class="chip-actions">
-          <div class="quick-tags">
-            <span class="hint">快速试试：</span>
-            <button type="button" class="quick-tag" data-add-block="OpenAI">+ OpenAI</button>
-            <button type="button" class="quick-tag" data-add-block="Claude">+ Claude</button>
-            <button type="button" class="quick-tag" data-add-block="Apple">+ Apple</button>
-            <button type="button" class="quick-tag" data-add-block="Windows">+ Windows</button>
-            <button type="button" class="quick-tag" data-add-block="/GPT-\d/i">+ /GPT-\d/i</button>
-          </div>
-          <button type="button" class="btn btn-ghost" id="clearBlockBtn">清空拦截词</button>
-        </div>
+      <div class="topbar-actions hidden" id="topbarActions">
+        <span class="sync-pill saved" id="syncPill">云端已同步</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="lockBtn">锁定</button>
       </div>
+    </div>
 
-      <div class="field-group">
-        <div class="section-label">
-          <label for="allowInput">白名单放行词（可选）</label>
-          <span class="hint">命中白名单的段落强制保留，优先级高于拦截词</span>
-        </div>
-        <div class="chip-box" id="allowBox">
-          <input id="allowInput" class="chip-input" type="text" placeholder="例如：开源、本地、免费" autocomplete="off" />
-        </div>
+    <!-- Fixed RSS Banner (always visible) -->
+    <section class="card rss-banner">
+      <div class="rss-banner-left">
+        <div class="rss-label">你的专属固定 RSS 订阅地址（无需拼接任何参数）</div>
+        <div class="rss-url-text" id="rssUrlText"></div>
       </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" id="copyRssBtn">复制订阅地址</button>
+        <a class="btn btn-secondary btn-sm" href="/rss.xml" target="_blank" rel="noopener noreferrer">打开 RSS XML</a>
+      </div>
+    </section>
 
-      <div class="controls-row">
-        <div>
-          <div class="section-title" style="margin-bottom: 6px;">拦截粒度</div>
-          <div class="segmented" role="tablist" aria-label="拦截粒度">
-            <button type="button" class="active" data-mode="paragraph">精确单段文字（默认）</button>
-            <button type="button" data-mode="section">整条新闻块</button>
-          </div>
+    <!-- Unlock Gate -->
+    <section class="card auth-card hidden" id="authCard">
+      <h2>解锁屏蔽词管理台</h2>
+      <p class="subtitle">输入管理密码后可增删屏蔽词并实时同步到云端（本机浏览器仅需输入一次）。</p>
+      <form class="auth-form" id="authForm">
+        <input id="passcodeInput" class="text-input" type="password" placeholder="请输入管理密码" autocomplete="current-password" required />
+        <button type="submit" class="btn btn-primary" id="unlockBtn">解锁</button>
+      </form>
+      <div class="error-msg" id="authError"></div>
+    </section>
+
+    <!-- Main Admin Console -->
+    <div id="adminConsole" class="hidden">
+      <section class="card">
+        <div class="section-head">
+          <span class="section-title">屏蔽词列表（命中即整块删除该篇文章 + 顶部导读 + HN 评论）</span>
+          <span class="hint">支持普通词（如 <code>终端</code>）、组合词（如 <code>AI+融资</code>）、正则（如 <code>/GPT-\d/i</code>）· 点击词条可暂停/启用</span>
         </div>
+
+        <form class="add-row" id="addRuleForm">
+          <input id="ruleInput" class="text-input" type="text" placeholder="输入屏蔽词后回车，支持一次粘贴多个（逗号或换行分隔）" autocomplete="off" />
+          <button type="submit" class="btn btn-primary">添加屏蔽词</button>
+        </form>
+
+        <div class="rules-grid" id="rulesGrid"></div>
+
+        <div class="divider"></div>
+
+        <div class="section-head">
+          <span class="section-title">白名单放行词（可选）</span>
+          <span class="hint">文章包含白名单词时强制保留，优先级高于屏蔽词（如屏蔽 AI 但放行 <code>开源</code>）</span>
+        </div>
+
+        <form class="add-row" id="addAllowForm">
+          <input id="allowInput" class="text-input" type="text" placeholder="输入放行关键词后回车，例如：开源、本地" autocomplete="off" />
+          <button type="submit" class="btn btn-secondary">添加白名单</button>
+        </form>
+
+        <div class="rules-grid" id="allowGrid"></div>
+
+        <div class="divider"></div>
 
         <div class="toggles">
-          <label class="toggle-item" id="pruneEmptyWrap">
-            <input type="checkbox" id="optPruneEmpty" />
-            正文全删时收起该新闻骨架
+          <label class="toggle-item">
+            <input type="checkbox" id="optIncludeComments" />
+            同时扫描 HN 评论区（默认只看标题、导读与正文，防止评论歪楼误杀）
           </label>
           <label class="toggle-item">
-            <input type="checkbox" id="optMarker" />
-            显示拦截占位提示
+            <input type="checkbox" id="optRenumber" />
+            自动重新编号保留的文章（1, 2, 3…）
           </label>
           <label class="toggle-item">
-            <input type="checkbox" id="optStats" />
-            标题附带拦截数
+            <input type="checkbox" id="optStatsInTitle" />
+            每日标题附带过滤统计（如「保留 8/10 篇」）
           </label>
           <label class="toggle-item">
-            <input type="checkbox" id="optCase" />
+            <input type="checkbox" id="optCaseSensitive" />
             区分大小写
           </label>
         </div>
-      </div>
+      </section>
 
-      <div class="url-panel">
-        <div class="section-label">
-          <span class="section-title">专属 RSS 订阅地址（复制到 RSS 阅读器）</span>
-          <span class="hint">修改上方规则后地址实时更新，无需重新部署</span>
+      <!-- Multi-day Live Preview -->
+      <section class="card">
+        <div class="section-head" style="margin-bottom: 14px;">
+          <div>
+            <div class="section-title">近 5 期真实效果校验</div>
+            <div class="hint" id="previewSubtitle">实时拉取 SuperTechFans 最新内容，直观核对每篇被整块移除的文章</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="refreshPreviewBtn">刷新预览</button>
         </div>
-        <input id="rssUrlInput" class="url-display" type="text" readonly />
-        <div class="btn-row">
-          <button type="button" class="btn btn-primary" id="copyBtn">复制 RSS 链接</button>
-          <button type="button" class="btn btn-secondary" id="previewBtn">预览最新一期过滤效果</button>
-          <a id="openXmlLink" class="btn btn-secondary" href="/rss.xml" target="_blank" rel="noopener noreferrer">打开 XML 源</a>
-        </div>
-      </div>
-    </section>
 
-    <section class="card">
-      <div class="preview-header">
-        <div>
-          <div class="section-title" id="previewTitle">最新一期实时预览</div>
-          <div class="hint" id="previewMeta">点击上方「预览最新一期过滤效果」或修改关键词后自动拉取真实源验证</div>
-        </div>
-        <div class="tabs" role="tablist">
-          <button type="button" class="active" data-tab="blocked" id="tabBlocked">被拦截的段落 (0)</button>
-          <button type="button" data-tab="rendered" id="tabRendered">过滤后成稿</button>
-        </div>
-      </div>
+        <div class="date-pills" id="datePills"></div>
 
-      <div class="stats-strip">
-        <div class="stat-card">
-          <div class="stat-label">扫描段落 / 条目</div>
-          <div class="stat-value" id="statTotal">-</div>
+        <div class="stats-strip">
+          <div class="stat-card">
+            <div class="stat-label">本期原文篇数</div>
+            <div class="stat-value" id="statTotal">-</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">已整块拦截</div>
+            <div class="stat-value blocked" id="statBlocked">-</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">最终保留</div>
+            <div class="stat-value kept" id="statKept">-</div>
+          </div>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">已精准拦截</div>
-          <div class="stat-value blocked" id="statBlocked">-</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">完整保留</div>
-          <div class="stat-value kept" id="statKept">-</div>
-        </div>
-      </div>
 
-      <div id="previewContent">
-        <div class="empty-state">正在加载最新一期数据…</div>
-      </div>
-    </section>
+        <div class="tabs-bar">
+          <div class="tabs" role="tablist">
+            <button type="button" class="active" data-tab="blocked" id="tabBlocked">已拦截的整篇文章 (0)</button>
+            <button type="button" data-tab="rendered" id="tabRendered">过滤后成稿预览</button>
+          </div>
+          <span class="hint" id="activeItemDate"></span>
+        </div>
+
+        <div id="previewBody">
+          <div class="empty-state">正在加载近 5 期实时数据…</div>
+        </div>
+      </section>
+    </div>
 
     <footer>
       上游源：<a href="https://supertechfans.com/cn/index.xml" target="_blank" rel="noopener noreferrer">SuperTechFans Hacker News 中文每日摘要</a>
-      · 也可通过 Netlify 环境变量 <code>DEFAULT_BLOCK_KEYWORDS</code> 配置免参数默认词库
+      · 规则持久化于 Netlify Blobs，保存后自动刷新 CDN 缓存
     </footer>
   </main>
 
   <script>
-    const STORAGE_KEY = "stf_rss_filter_state_v1";
-    const KIND_LABELS = {
-      lead: "顶部导读",
-      paragraph: "正文段落",
-      comment: "HN 评论",
-      link: "原文链接",
-      story: "整条新闻",
-    };
+    const KEY_STORAGE = "stf_admin_passcode_v2";
+    const rssUrl = `${window.location.origin}/rss.xml`;
+    document.getElementById("rssUrlText").textContent = rssUrl;
 
-    const state = {
-      block: [],
-      allow: [],
-      mode: "paragraph",
-      pruneEmpty: false,
-      marker: false,
-      stats: false,
-      caseSensitive: false,
+    const appState = {
+      passcode: "",
+      config: {
+        version: 2,
+        updatedAt: null,
+        rules: [],
+        allowRules: [],
+        options: {
+          includeComments: false,
+          renumber: true,
+          caseSensitive: false,
+          statsInTitle: false,
+        },
+      },
+      previewItems: [],
+      selectedIndex: 0,
       activeTab: "blocked",
-      lastPreview: null,
+      saveTimer: null,
+      previewAbort: null,
     };
 
-    function loadState() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-        if (saved && typeof saved === "object") {
-          if (Array.isArray(saved.block)) state.block = saved.block.filter(Boolean);
-          if (Array.isArray(saved.allow)) state.allow = saved.allow.filter(Boolean);
-          if (saved.mode === "section" || saved.mode === "paragraph") state.mode = saved.mode;
-          state.pruneEmpty = Boolean(saved.pruneEmpty);
-          state.marker = Boolean(saved.marker);
-          state.stats = Boolean(saved.stats);
-          state.caseSensitive = Boolean(saved.caseSensitive);
-        }
-      } catch {}
-    }
-
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          block: state.block,
-          allow: state.allow,
-          mode: state.mode,
-          pruneEmpty: state.pruneEmpty,
-          marker: state.marker,
-          stats: state.stats,
-          caseSensitive: state.caseSensitive,
-        }));
-      } catch {}
+    function setSyncStatus(mode, text) {
+      const el = document.getElementById("syncPill");
+      el.className = `sync-pill ${mode}`;
+      el.textContent = text;
     }
 
     function splitTokens(raw) {
@@ -816,86 +845,189 @@
       return tokens;
     }
 
-    function addTokens(listKey, raw) {
-      const tokens = splitTokens(raw);
-      let changed = false;
-      for (const token of tokens) {
-        if (!state[listKey].includes(token)) {
-          state[listKey].push(token);
-          changed = true;
+    function detectRuleKind(pattern) {
+      if (/^\/.+\/[a-z]*$/i.test(pattern)) return "正则";
+      if (pattern.includes("+") && !/\+\+/.test(pattern) && pattern.split(/\s*\+\s*/).filter(Boolean).length >= 2) {
+        return "组合";
+      }
+      return "";
+    }
+
+    async function apiFetch(path, options = {}) {
+      const headers = {
+        "X-Admin-Key": appState.passcode,
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(options.headers || {}),
+      };
+      const res = await fetch(path, { ...options, headers });
+      const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+      return { status: res.status, data };
+    }
+
+    function showAuthGate(message = "") {
+      document.getElementById("authCard").classList.remove("hidden");
+      document.getElementById("adminConsole").classList.add("hidden");
+      document.getElementById("topbarActions").classList.add("hidden");
+      document.getElementById("authError").textContent = message;
+      setTimeout(() => document.getElementById("passcodeInput").focus(), 30);
+    }
+
+    function showConsole() {
+      document.getElementById("authCard").classList.add("hidden");
+      document.getElementById("adminConsole").classList.remove("hidden");
+      document.getElementById("topbarActions").classList.remove("hidden");
+    }
+
+    async function unlockWithPasscode(passcode, silent = false) {
+      appState.passcode = passcode.trim();
+      if (!appState.passcode) {
+        showAuthGate(silent ? "" : "请输入管理密码");
+        return false;
+      }
+
+      const btn = document.getElementById("unlockBtn");
+      btn.disabled = true;
+      btn.textContent = "验证中…";
+
+      try {
+        const { status, data } = await apiFetch("/api/rules");
+        if (status === 200 && data.ok) {
+          localStorage.setItem(KEY_STORAGE, appState.passcode);
+          appState.config = data.config;
+          showConsole();
+          renderConfig();
+          setSyncStatus("saved", "云端已同步");
+          loadPreview();
+          return true;
+        }
+        localStorage.removeItem(KEY_STORAGE);
+        showAuthGate(silent ? "" : (data.error || "管理密码不正确"));
+        return false;
+      } catch (err) {
+        showAuthGate(`连接失败：${err.message}`);
+        return false;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "解锁";
+      }
+    }
+
+    async function persistConfig() {
+      setSyncStatus("saving", "正在保存到云端…");
+      try {
+        const { status, data } = await apiFetch("/api/rules", {
+          method: "PUT",
+          body: JSON.stringify({ config: appState.config }),
+        });
+        if (status === 401) {
+          localStorage.removeItem(KEY_STORAGE);
+          showAuthGate("密码已失效，请重新解锁");
+          return;
+        }
+        if (status === 200 && data.ok) {
+          appState.config = data.config;
+          setSyncStatus("saved", data.cachePurged ? "已保存 · RSS 已刷新" : "已保存到云端");
+          loadPreview();
+        } else {
+          setSyncStatus("error", data.error || "保存失败");
+        }
+      } catch (err) {
+        setSyncStatus("error", `保存失败：${err.message}`);
+      }
+    }
+
+    function schedulePersist() {
+      clearTimeout(appState.saveTimer);
+      setSyncStatus("saving", "待同步…");
+      appState.saveTimer = setTimeout(persistConfig, 220);
+    }
+
+    function renderRuleChips(gridId, listKey, isAllow = false) {
+      const grid = document.getElementById(gridId);
+      grid.innerHTML = "";
+      const list = appState.config[listKey] || [];
+
+      if (list.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-chips";
+        empty.textContent = isAllow
+          ? "暂无白名单词"
+          : "还没有添加屏蔽词。输入「终端」试试，右侧立即查看整块拦截效果。";
+        grid.appendChild(empty);
+        return;
+      }
+
+      for (const rule of list) {
+        const chip = document.createElement("div");
+        chip.className = `rule-chip ${isAllow ? "allow" : ""} ${rule.enabled === false ? "disabled" : ""}`.trim();
+
+        const kind = detectRuleKind(rule.pattern);
+        if (kind) {
+          const badge = document.createElement("span");
+          badge.className = "rule-kind";
+          badge.textContent = kind;
+          chip.appendChild(badge);
+        }
+
+        const label = document.createElement("span");
+        label.className = "rule-text";
+        label.title = rule.enabled === false ? "点击重新启用" : "点击临时暂停";
+        label.textContent = rule.pattern;
+        label.addEventListener("click", () => {
+          rule.enabled = rule.enabled === false;
+          renderConfig();
+          schedulePersist();
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "rule-del";
+        delBtn.setAttribute("aria-label", `删除 ${rule.pattern}`);
+        delBtn.textContent = "×";
+        delBtn.addEventListener("click", () => {
+          appState.config[listKey] = appState.config[listKey].filter((r) => r.id !== rule.id);
+          renderConfig();
+          schedulePersist();
+        });
+
+        chip.append(label, delBtn);
+        grid.appendChild(chip);
+      }
+    }
+
+    function renderConfig() {
+      renderRuleChips("rulesGrid", "rules", false);
+      renderRuleChips("allowGrid", "allowRules", true);
+
+      const opts = appState.config.options || {};
+      document.getElementById("optIncludeComments").checked = Boolean(opts.includeComments);
+      document.getElementById("optRenumber").checked = opts.renumber !== false;
+      document.getElementById("optStatsInTitle").checked = Boolean(opts.statsInTitle);
+      document.getElementById("optCaseSensitive").checked = Boolean(opts.caseSensitive);
+    }
+
+    function addRulesFromInput(inputId, listKey) {
+      const input = document.getElementById(inputId);
+      const tokens = splitTokens(input.value);
+      if (tokens.length === 0) return;
+
+      const list = appState.config[listKey];
+      let added = false;
+      for (const pattern of tokens) {
+        if (!list.some((r) => r.pattern === pattern)) {
+          list.unshift({
+            id: `r_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            pattern,
+            enabled: true,
+          });
+          added = true;
         }
       }
-      if (changed) {
-        saveState();
-        renderAll();
-        schedulePreview();
+      input.value = "";
+      if (added) {
+        renderConfig();
+        schedulePersist();
       }
-    }
-
-    function removeToken(listKey, token) {
-      state[listKey] = state[listKey].filter((t) => t !== token);
-      saveState();
-      renderAll();
-      schedulePreview();
-    }
-
-    function buildQueryParams() {
-      const params = new URLSearchParams();
-      if (state.block.length > 0) params.set("block", state.block.join(","));
-      if (state.allow.length > 0) params.set("allow", state.allow.join(","));
-      if (state.mode !== "paragraph") params.set("mode", state.mode);
-      if (state.pruneEmpty && state.mode === "paragraph") params.set("pruneEmpty", "1");
-      if (state.marker) params.set("marker", "1");
-      if (state.stats) params.set("stats", "1");
-      if (state.caseSensitive) params.set("case", "1");
-      return params;
-    }
-
-    function buildRssUrl() {
-      const params = buildQueryParams();
-      const qs = params.toString();
-      return `${window.location.origin}/rss.xml${qs ? `?${qs}` : ""}`;
-    }
-
-    function renderChips(boxId, inputId, listKey) {
-      const box = document.getElementById(boxId);
-      const input = document.getElementById(inputId);
-      box.querySelectorAll(".chip").forEach((el) => el.remove());
-
-      for (const token of state[listKey]) {
-        const chip = document.createElement("span");
-        const isRegex = /^\/.+\/[a-z]*$/i.test(token);
-        chip.className = `chip ${listKey === "allow" ? "allow" : ""} ${isRegex ? "regex" : ""}`.trim();
-        const label = document.createElement("span");
-        label.textContent = token;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.setAttribute("aria-label", `删除 ${token}`);
-        btn.textContent = "×";
-        btn.addEventListener("click", () => removeToken(listKey, token));
-        chip.append(label, btn);
-        box.insertBefore(chip, input);
-      }
-    }
-
-    function renderAll() {
-      renderChips("blockBox", "blockInput", "block");
-      renderChips("allowBox", "allowInput", "allow");
-
-      document.querySelectorAll("[data-mode]").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.mode === state.mode);
-      });
-      document.getElementById("pruneEmptyWrap").style.display =
-        state.mode === "paragraph" ? "inline-flex" : "none";
-
-      document.getElementById("optPruneEmpty").checked = state.pruneEmpty;
-      document.getElementById("optMarker").checked = state.marker;
-      document.getElementById("optStats").checked = state.stats;
-      document.getElementById("optCase").checked = state.caseSensitive;
-
-      const rssUrl = buildRssUrl();
-      document.getElementById("rssUrlInput").value = rssUrl;
-      document.getElementById("openXmlLink").href = rssUrl;
     }
 
     const ALLOWED_TAGS = new Set(["H1", "H2", "H3", "P", "OL", "UL", "LI", "A", "CODE", "EM", "STRONG"]);
@@ -903,22 +1035,18 @@
     function sanitizeHtmlToFragment(html) {
       const doc = new DOMParser().parseFromString(html, "text/html");
       const out = document.createDocumentFragment();
-
       function walk(node, target) {
         if (node.nodeType === Node.TEXT_NODE) {
           target.appendChild(document.createTextNode(node.textContent || ""));
           return;
         }
         if (node.nodeType !== Node.ELEMENT_NODE) return;
-
         const tag = node.tagName.toUpperCase();
         if (!ALLOWED_TAGS.has(tag)) {
-          node.childNodes.forEach((child) => walk(child, target));
+          node.childNodes.forEach((c) => walk(c, target));
           return;
         }
-
         if (tag === "A" && node.classList.contains("anchor")) return;
-
         const el = document.createElement(tag.toLowerCase());
         if (tag === "A") {
           const href = node.getAttribute("href") || "";
@@ -928,227 +1056,249 @@
             el.setAttribute("rel", "noopener noreferrer");
           }
         }
-        node.childNodes.forEach((child) => walk(child, el));
+        node.childNodes.forEach((c) => walk(c, el));
         target.appendChild(el);
       }
-
-      doc.body.childNodes.forEach((child) => walk(child, out));
+      doc.body.childNodes.forEach((c) => walk(c, out));
       return out;
     }
 
+    function appendHighlightedText(container, text, matchedTerm) {
+      if (!matchedTerm) {
+        container.textContent = text;
+        return;
+      }
+      const firstTerm = matchedTerm.split(" + ")[0];
+      if (!firstTerm) {
+        container.textContent = text;
+        return;
+      }
+      const lower = text.toLowerCase();
+      const needle = firstTerm.toLowerCase();
+      let cursor = 0;
+      let idx = lower.indexOf(needle, cursor);
+      if (idx === -1) {
+        container.textContent = text;
+        return;
+      }
+      while (idx !== -1) {
+        if (idx > cursor) {
+          container.appendChild(document.createTextNode(text.slice(cursor, idx)));
+        }
+        const mark = document.createElement("mark");
+        mark.textContent = text.slice(idx, idx + firstTerm.length);
+        container.appendChild(mark);
+        cursor = idx + firstTerm.length;
+        idx = lower.indexOf(needle, cursor);
+      }
+      if (cursor < text.length) {
+        container.appendChild(document.createTextNode(text.slice(cursor)));
+      }
+    }
+
     function renderPreview() {
-      const container = document.getElementById("previewContent");
-      const data = state.lastPreview;
-      if (!data || !data.items || data.items.length === 0) {
-        container.innerHTML = '<div class="empty-state">暂无可预览的条目</div>';
+      const pills = document.getElementById("datePills");
+      const body = document.getElementById("previewBody");
+      const items = appState.previewItems || [];
+
+      pills.innerHTML = "";
+      if (items.length === 0) {
+        body.innerHTML = '<div class="empty-state">暂无可预览的上游内容</div>';
         return;
       }
 
-      const item = data.items[0];
-      document.getElementById("previewTitle").textContent = item.title || "最新一期实时预览";
-      document.getElementById("previewMeta").textContent = item.pubDate
-        ? `发布时间：${item.pubDate} · 仅预览最新一期，实际 RSS 包含上游全部期数`
-        : "仅预览最新一期，实际 RSS 包含上游全部期数";
+      if (appState.selectedIndex >= items.length) appState.selectedIndex = 0;
 
-      const blockedCount = item.stats?.blockedCount ?? 0;
-      const totalBlocks = item.stats?.totalBlocks ?? 0;
-      const keptBlocks = item.stats?.keptBlocks ?? 0;
+      items.forEach((item, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `date-pill ${idx === appState.selectedIndex ? "active" : ""}`;
+        const dateMatch = (item.title || "").match(/\d{4}-(\d{2}-\d{2})/);
+        const shortLabel = dateMatch ? dateMatch[1] : `第 ${idx + 1} 期`;
 
-      document.getElementById("statTotal").textContent = totalBlocks > 0 ? String(totalBlocks) : "未设规则";
-      document.getElementById("statBlocked").textContent = String(blockedCount);
-      document.getElementById("statKept").textContent = totalBlocks > 0 ? String(keptBlocks) : "全部保留";
-      document.getElementById("tabBlocked").textContent = `被拦截的段落 (${blockedCount})`;
+        const span = document.createElement("span");
+        span.textContent = shortLabel;
+        btn.appendChild(span);
 
-      document.querySelectorAll("[data-tab]").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.tab === state.activeTab);
+        const blocked = item.stats?.blockedCount || 0;
+        if (blocked > 0) {
+          const count = document.createElement("span");
+          count.className = "pill-count";
+          count.textContent = `拦 ${blocked}`;
+          btn.appendChild(count);
+        }
+
+        btn.addEventListener("click", () => {
+          appState.selectedIndex = idx;
+          renderPreview();
+        });
+        pills.appendChild(btn);
       });
 
-      container.innerHTML = "";
+      const current = items[appState.selectedIndex];
+      const total = current.stats?.totalStories ?? 0;
+      const blockedCount = current.stats?.blockedCount ?? 0;
+      const keptCount = current.stats?.keptCount ?? 0;
 
-      if (state.activeTab === "blocked") {
-        if (state.block.length === 0 && (data.meta?.activeBlockRules?.length || 0) === 0) {
-          container.innerHTML = '<div class="empty-state">尚未添加拦截关键词。在上方输入一个关键词（或点击「快速试试」），即可实时查看哪些段落会被精准剔除。</div>';
+      document.getElementById("statTotal").textContent = String(total);
+      document.getElementById("statBlocked").textContent = String(blockedCount);
+      document.getElementById("statKept").textContent = String(keptCount);
+      document.getElementById("tabBlocked").textContent = `已拦截的整篇文章 (${blockedCount})`;
+      document.getElementById("tabRendered").textContent = `过滤后成稿预览 (${keptCount})`;
+      document.getElementById("activeItemDate").textContent = current.title || "";
+
+      document.querySelectorAll("[data-tab]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === appState.activeTab);
+      });
+
+      body.innerHTML = "";
+
+      if (appState.activeTab === "blocked") {
+        const activeRules = (appState.config.rules || []).filter((r) => r.enabled !== false);
+        if (activeRules.length === 0) {
+          body.innerHTML = '<div class="empty-state">尚未启用任何屏蔽词，当前全部 10 篇文章完整保留。</div>';
           return;
         }
-        if (!item.blockedEntries || item.blockedEntries.length === 0) {
-          container.innerHTML = '<div class="empty-state">最新一期中没有段落命中当前关键词，全部段落均被完整保留。</div>';
+        if (!current.blockedStories || current.blockedStories.length === 0) {
+          body.innerHTML = '<div class="empty-state">这一期没有文章命中当前屏蔽词，全部文章均已保留。</div>';
           return;
         }
 
         const list = document.createElement("div");
         list.className = "blocked-list";
-        for (const entry of item.blockedEntries) {
+        for (const story of current.blockedStories) {
           const card = document.createElement("div");
-          card.className = "blocked-item";
+          card.className = "blocked-card";
 
-          const meta = document.createElement("div");
-          meta.className = "blocked-meta";
+          const badges = document.createElement("div");
+          badges.className = "blocked-badges";
 
-          const kindBadge = document.createElement("span");
-          kindBadge.className = "badge";
-          kindBadge.textContent = KIND_LABELS[entry.kind] || entry.kind;
+          const bIdx = document.createElement("span");
+          bIdx.className = "badge badge-idx";
+          bIdx.textContent = `原第 ${story.originalIndex} 篇 · 已整块移除`;
 
-          const ruleBadge = document.createElement("span");
-          ruleBadge.className = "badge badge-rule";
-          ruleBadge.textContent = `命中: ${entry.rule}`;
+          const bRule = document.createElement("span");
+          bRule.className = "badge badge-rule";
+          bRule.textContent = `命中规则：${story.rule}`;
 
-          const source = document.createElement("span");
-          source.textContent = entry.storyTitle || "";
+          const bLoc = document.createElement("span");
+          bLoc.className = "badge badge-loc";
+          bLoc.textContent = `命中位置：${story.location}`;
 
-          meta.append(kindBadge, ruleBadge, source);
+          badges.append(bIdx, bRule, bLoc);
 
-          const text = document.createElement("p");
-          text.className = "blocked-text";
-          text.textContent = entry.text;
+          const title = document.createElement("h3");
+          title.className = "blocked-title";
+          title.textContent = story.title;
 
-          card.append(meta, text);
+          const excerpt = document.createElement("p");
+          excerpt.className = "blocked-excerpt";
+          appendHighlightedText(excerpt, story.excerpt || story.lead || "", story.matchedTerm);
+
+          card.append(badges, title, excerpt);
           list.appendChild(card);
         }
-        container.appendChild(list);
+        body.appendChild(list);
       } else {
-        const wrapper = document.createElement("article");
-        wrapper.className = "article-preview";
-        wrapper.appendChild(sanitizeHtmlToFragment(item.filteredHtml || ""));
-        container.appendChild(wrapper);
+        const article = document.createElement("article");
+        article.className = "article-preview";
+        article.appendChild(sanitizeHtmlToFragment(current.filteredHtml || ""));
+        body.appendChild(article);
       }
     }
 
-    let previewTimer = null;
-    let activeAbort = null;
+    async function loadPreview() {
+      if (appState.previewAbort) appState.previewAbort.abort();
+      appState.previewAbort = new AbortController();
 
-    function schedulePreview() {
-      clearTimeout(previewTimer);
-      previewTimer = setTimeout(fetchPreview, 280);
-    }
-
-    async function fetchPreview() {
-      if (activeAbort) activeAbort.abort();
-      activeAbort = new AbortController();
-
-      const container = document.getElementById("previewContent");
-      container.innerHTML = '<div class="empty-state">正在拉取最新一期并执行实时过滤…</div>';
+      const body = document.getElementById("previewBody");
+      body.innerHTML = '<div class="empty-state">正在拉取近 5 期上游内容并执行整块过滤预览…</div>';
 
       try {
-        const params = buildQueryParams();
-        params.set("limit", "1");
-        const res = await fetch(`/api/preview?${params.toString()}`, {
-          signal: activeAbort.signal,
+        const { status, data } = await apiFetch("/api/preview", {
+          method: "POST",
+          body: JSON.stringify({ config: appState.config }),
+          signal: appState.previewAbort.signal,
         });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
+        if (status === 401) {
+          localStorage.removeItem(KEY_STORAGE);
+          showAuthGate("请重新输入管理密码");
+          return;
         }
-        state.lastPreview = await res.json();
+        if (status !== 200 || !data.ok) {
+          throw new Error(data.error || `HTTP ${status}`);
+        }
+        appState.previewItems = data.items || [];
         renderPreview();
       } catch (err) {
         if (err.name === "AbortError") return;
-        container.innerHTML = `<div class="empty-state">预览加载失败（${err.message}）。请稍后重试。</div>`;
+        body.innerHTML = `<div class="empty-state">预览加载失败：${err.message}</div>`;
       }
     }
 
-    function bindChipInput(boxId, inputId, listKey) {
-      const box = document.getElementById(boxId);
-      const input = document.getElementById(inputId);
-
-      box.addEventListener("click", () => input.focus());
-
-      input.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === "," || e.key === "，") {
-          e.preventDefault();
-          if (input.value.trim()) {
-            addTokens(listKey, input.value);
-            input.value = "";
-          }
-        } else if (e.key === "Backspace" && !input.value && state[listKey].length > 0) {
-          state[listKey].pop();
-          saveState();
-          renderAll();
-          schedulePreview();
-        }
-      });
-
-      input.addEventListener("blur", () => {
-        if (input.value.trim()) {
-          addTokens(listKey, input.value);
-          input.value = "";
-        }
-      });
-
-      input.addEventListener("paste", (e) => {
-        const text = (e.clipboardData || window.clipboardData).getData("text");
-        if (/[,\n，;；]/.test(text)) {
-          e.preventDefault();
-          addTokens(listKey, text);
-          input.value = "";
-        }
-      });
-    }
-
-    loadState();
-    bindChipInput("blockBox", "blockInput", "block");
-    bindChipInput("allowBox", "allowInput", "allow");
-
-    document.querySelectorAll("[data-add-block]").forEach((btn) => {
-      btn.addEventListener("click", () => addTokens("block", btn.dataset.addBlock));
+    // Event bindings
+    document.getElementById("authForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      unlockWithPasscode(document.getElementById("passcodeInput").value, false);
     });
 
-    document.getElementById("clearBlockBtn").addEventListener("click", () => {
-      state.block = [];
-      saveState();
-      renderAll();
-      schedulePreview();
+    document.getElementById("lockBtn").addEventListener("click", () => {
+      localStorage.removeItem(KEY_STORAGE);
+      appState.passcode = "";
+      document.getElementById("passcodeInput").value = "";
+      showAuthGate("");
     });
 
-    document.querySelectorAll("[data-mode]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.mode = btn.dataset.mode;
-        saveState();
-        renderAll();
-        schedulePreview();
-      });
+    document.getElementById("addRuleForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      addRulesFromInput("ruleInput", "rules");
     });
 
-    const toggleBindings = [
-      ["optPruneEmpty", "pruneEmpty"],
-      ["optMarker", "marker"],
-      ["optStats", "stats"],
-      ["optCase", "caseSensitive"],
+    document.getElementById("addAllowForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      addRulesFromInput("allowInput", "allowRules");
+    });
+
+    const optBindings = [
+      ["optIncludeComments", "includeComments"],
+      ["optRenumber", "renumber"],
+      ["optStatsInTitle", "statsInTitle"],
+      ["optCaseSensitive", "caseSensitive"],
     ];
-    for (const [id, key] of toggleBindings) {
+    for (const [id, key] of optBindings) {
       document.getElementById(id).addEventListener("change", (e) => {
-        state[key] = e.target.checked;
-        saveState();
-        renderAll();
-        schedulePreview();
+        appState.config.options[key] = e.target.checked;
+        schedulePersist();
       });
     }
 
     document.querySelectorAll("[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        state.activeTab = btn.dataset.tab;
+        appState.activeTab = btn.dataset.tab;
         renderPreview();
       });
     });
 
-    document.getElementById("previewBtn").addEventListener("click", fetchPreview);
+    document.getElementById("refreshPreviewBtn").addEventListener("click", loadPreview);
 
-    document.getElementById("copyBtn").addEventListener("click", async () => {
-      const btn = document.getElementById("copyBtn");
-      const url = document.getElementById("rssUrlInput").value;
+    document.getElementById("copyRssBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("copyRssBtn");
       try {
-        await navigator.clipboard.writeText(url);
+        await navigator.clipboard.writeText(rssUrl);
         btn.textContent = "已复制 ✓";
-        setTimeout(() => { btn.textContent = "复制 RSS 链接"; }, 1800);
+        setTimeout(() => { btn.textContent = "复制订阅地址"; }, 1800);
       } catch {
-        const input = document.getElementById("rssUrlInput");
-        input.select();
-        document.execCommand("copy");
-        btn.textContent = "已复制 ✓";
-        setTimeout(() => { btn.textContent = "复制 RSS 链接"; }, 1800);
+        window.prompt("请复制以下 RSS 地址：", rssUrl);
       }
     });
 
-    renderAll();
-    fetchPreview();
+    // Boot
+    const savedPasscode = localStorage.getItem(KEY_STORAGE);
+    if (savedPasscode) {
+      unlockWithPasscode(savedPasscode, true);
+    } else {
+      showAuthGate("");
+    }
   </script>
 </body>
 </html>

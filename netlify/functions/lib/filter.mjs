@@ -1,6 +1,6 @@
 export const UPSTREAM_FEED_URL = "https://supertechfans.com/cn/index.xml";
 
-const MAX_RULES = 100;
+const MAX_RULES = 200;
 const MAX_PATTERN_LENGTH = 200;
 
 const NAMED_ENTITIES = {
@@ -59,55 +59,105 @@ export function htmlToPlainText(html = "") {
   return normalizeForMatch(decodeEntities(withoutTags));
 }
 
-export function parseRuleList(rawValues) {
-  const list = Array.isArray(rawValues) ? rawValues : [rawValues];
-  const tokens = [];
-
-  for (const raw of list) {
-    if (!raw || typeof raw !== "string") continue;
-    let current = "";
-    let inRegex = false;
-    let escaped = false;
-
-    for (let i = 0; i < raw.length; i += 1) {
-      const ch = raw[i];
-      if (escaped) {
-        current += ch;
-        escaped = false;
-        continue;
-      }
-      if (ch === "\\" && inRegex) {
-        current += ch;
-        escaped = true;
-        continue;
-      }
-      if (ch === "/" && (!inRegex ? current.trim() === "" : true)) {
-        inRegex = !inRegex;
-        current += ch;
-        continue;
-      }
-      if (!inRegex && (ch === "," || ch === "，" || ch === "\n" || ch === "\r" || ch === ";" || ch === "；")) {
-        const trimmed = current.trim();
-        if (trimmed) tokens.push(trimmed);
-        current = "";
-        continue;
-      }
-      current += ch;
-    }
-    const tail = current.trim();
-    if (tail) tokens.push(tail);
-  }
-
-  return Array.from(new Set(tokens)).slice(0, MAX_RULES);
+export function defaultConfig() {
+  return {
+    version: 2,
+    updatedAt: null,
+    rules: [],
+    allowRules: [],
+    options: {
+      includeComments: false,
+      renumber: true,
+      caseSensitive: false,
+      statsInTitle: false,
+    },
+  };
 }
 
-export function compileRules(rawList, { caseSensitive = false } = {}) {
+function normalizeRuleEntry(entry, idx = 0) {
+  if (typeof entry === "string") {
+    const pattern = entry.trim();
+    if (!pattern) return null;
+    return {
+      id: `r_${idx}_${Math.random().toString(36).slice(2, 8)}`,
+      pattern,
+      enabled: true,
+    };
+  }
+  if (entry && typeof entry === "object") {
+    const pattern = String(entry.pattern || "").trim();
+    if (!pattern || pattern.length > MAX_PATTERN_LENGTH) return null;
+    return {
+      id: String(entry.id || `r_${idx}_${Math.random().toString(36).slice(2, 8)}`),
+      pattern,
+      enabled: entry.enabled !== false,
+    };
+  }
+  return null;
+}
+
+export function sanitizeConfig(raw) {
+  const base = defaultConfig();
+  if (!raw || typeof raw !== "object") return base;
+
+  const seenRules = new Set();
+  const rules = [];
+  if (Array.isArray(raw.rules)) {
+    for (let i = 0; i < raw.rules.length; i += 1) {
+      const normalized = normalizeRuleEntry(raw.rules[i], i);
+      if (!normalized) continue;
+      if (seenRules.has(normalized.pattern)) continue;
+      seenRules.add(normalized.pattern);
+      rules.push(normalized);
+      if (rules.length >= MAX_RULES) break;
+    }
+  }
+
+  const seenAllow = new Set();
+  const allowRules = [];
+  if (Array.isArray(raw.allowRules)) {
+    for (let i = 0; i < raw.allowRules.length; i += 1) {
+      const normalized = normalizeRuleEntry(raw.allowRules[i], i);
+      if (!normalized) continue;
+      if (seenAllow.has(normalized.pattern)) continue;
+      seenAllow.add(normalized.pattern);
+      allowRules.push(normalized);
+      if (allowRules.length >= MAX_RULES) break;
+    }
+  }
+
+  const opts = raw.options && typeof raw.options === "object" ? raw.options : {};
+  return {
+    version: 2,
+    updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : null,
+    rules,
+    allowRules,
+    options: {
+      includeComments: Boolean(opts.includeComments),
+      renumber: opts.renumber !== false,
+      caseSensitive: Boolean(opts.caseSensitive),
+      statsInTitle: Boolean(opts.statsInTitle),
+    },
+  };
+}
+
+/**
+ * Compile a list of rules into matchers.
+ * Supported syntax:
+ *   - Plain keyword: "终端" (case-insensitive & dash-normalized)
+ *   - AND combo: "AI+融资" (matches only when ALL terms appear in the story)
+ *   - Regex: "/GPT-\\d|Claude/i"
+ */
+export function compileRules(entries, { caseSensitive = false } = {}) {
   const compiled = [];
   const invalid = [];
 
-  for (const raw of rawList) {
+  for (const item of entries || []) {
+    const enabled = typeof item === "string" ? true : item?.enabled !== false;
+    if (!enabled) continue;
+    const raw = (typeof item === "string" ? item : item?.pattern || "").trim();
     if (!raw || raw.length > MAX_PATTERN_LENGTH) {
-      if (raw) invalid.push({ raw, reason: "pattern too long" });
+      if (raw) invalid.push({ raw, reason: "规则长度超过上限" });
       continue;
     }
 
@@ -126,14 +176,39 @@ export function compileRules(rawList, { caseSensitive = false } = {}) {
         compiled.push({
           raw,
           type: "regex",
-          test(text) {
+          findMatch(text) {
             regex.lastIndex = 0;
-            return regex.test(text);
+            const m = regex.exec(text);
+            return m ? m[0] : null;
           },
         });
       } catch (err) {
-        invalid.push({ raw, reason: err instanceof Error ? err.message : "invalid regex" });
+        invalid.push({ raw, reason: err instanceof Error ? err.message : "无效正则表达式" });
       }
+      continue;
+    }
+
+    // AND combo syntax: term1 + term2 (only when "+" separates non-empty terms,
+    // and avoid breaking literal C++ where "+" has no surrounding term on the right)
+    const comboParts = raw
+      .split(/\s*\+\s*/)
+      .map((p) => normalizeForMatch(p))
+      .filter(Boolean);
+
+    if (comboParts.length >= 2 && !/\+\+/.test(raw)) {
+      const needles = comboParts.map((p) => (caseSensitive ? p : p.toLowerCase()));
+      compiled.push({
+        raw,
+        type: "combo",
+        needles,
+        findMatch(text) {
+          const haystack = caseSensitive ? text : text.toLowerCase();
+          for (const needle of needles) {
+            if (!haystack.includes(needle)) return null;
+          }
+          return comboParts.join(" + ");
+        },
+      });
       continue;
     }
 
@@ -144,9 +219,11 @@ export function compileRules(rawList, { caseSensitive = false } = {}) {
       raw,
       type: "keyword",
       needle,
-      test(text) {
+      findMatch(text) {
         const haystack = caseSensitive ? text : text.toLowerCase();
-        return haystack.includes(needle);
+        const pos = haystack.indexOf(needle);
+        if (pos === -1) return null;
+        return text.slice(pos, pos + normalized.length);
       },
     });
   }
@@ -154,16 +231,14 @@ export function compileRules(rawList, { caseSensitive = false } = {}) {
   return { compiled, invalid };
 }
 
-function findFirstMatchingRule(text, rules) {
-  for (const rule of rules) {
-    if (rule.test(text)) return rule.raw;
+function findMatchingRule(text, compiledRules) {
+  for (const rule of compiledRules) {
+    const matchedTerm = rule.findMatch(text);
+    if (matchedTerm !== null) {
+      return { rule: rule.raw, matchedTerm };
+    }
   }
   return null;
-}
-
-function isPureLinkParagraph(pHtml) {
-  const inner = pHtml.replace(/^<p\b[^>]*>/i, "").replace(/<\/p>$/i, "").trim();
-  return /^<a\b[^>]*>[\s\S]*?<\/a>$/i.test(inner);
 }
 
 function extractStoryTitle(h2Html) {
@@ -188,264 +263,171 @@ function extractHrefList(html) {
   return urls.join(" ");
 }
 
-function makeMatchText(fragmentHtml) {
-  const plain = htmlToPlainText(fragmentHtml);
-  const hrefs = extractHrefList(fragmentHtml);
-  return hrefs ? `${plain} ${hrefs}` : plain;
+function renumberH2(sectionHtml, newNumber) {
+  return sectionHtml.replace(
+    /(<h2\b[^>]*>\s*)(\d+)(\.\s*)/i,
+    `$1${newNumber}$3`
+  );
+}
+
+function buildExcerpt(text, term) {
+  if (!text) return "";
+  if (!term) return text.slice(0, 140);
+  const firstTerm = term.split(" + ")[0];
+  const lowerText = text.toLowerCase();
+  const idx = lowerText.indexOf(firstTerm.toLowerCase());
+  if (idx === -1) return text.slice(0, 140);
+  const start = Math.max(0, idx - 36);
+  const end = Math.min(text.length, idx + firstTerm.length + 74);
+  const prefix = start > 0 ? "…" : "";
+  const suffix = end < text.length ? "…" : "";
+  return `${prefix}${text.slice(start, end)}${suffix}`;
 }
 
 /**
- * Filter a single <item>'s decoded HTML <description>.
- * - Default mode: "paragraph" -> intercepts ONLY matching <p> and <li> blocks.
- * - Optional mode: "section" -> intercepts an entire story block (<h2>...next <h2>) + matching <ol><li>.
- * - Always keeps the daily <item> intact (merged daily digest).
+ * Filter a single daily <item>'s decoded HTML <description> by whole story block:
+ * - Each story block = its <ol><li> overview + its entire <h2>..<ul> block (title, link, summary, HN stats, comments).
+ * - If any active block rule matches (and no allow rule matches), remove the ENTIRE story block and its <ol><li>.
+ * - Never drops the day's <item> (merged daily edition).
  */
 export function filterDescriptionHtml(descriptionHtml, options = {}) {
   const {
     blockRules = [],
-    blockSectionRules = [],
     allowRules = [],
-    mode = "paragraph",
-    pruneEmpty = false,
-    marker = false,
+    includeComments = false,
+    renumber = true,
   } = options;
 
-  const blockedEntries = [];
-  let totalBlocks = 0;
-  let keptBlocks = 0;
-
-  if (blockRules.length === 0 && blockSectionRules.length === 0) {
-    return {
-      html: descriptionHtml,
-      stats: { totalBlocks: 0, blockedCount: 0, keptBlocks: 0, blockedStories: 0 },
-      blockedEntries,
-    };
-  }
-
-  // Split into preamble (<h1> + <ol>...</ol>) and story sections starting at <h2
   const firstH2Index = descriptionHtml.search(/<h2\b/i);
-  let preamble = firstH2Index === -1 ? descriptionHtml : descriptionHtml.slice(0, firstH2Index);
-  const body = firstH2Index === -1 ? "" : descriptionHtml.slice(firstH2Index);
+  const preambleRaw = firstH2Index === -1 ? descriptionHtml : descriptionHtml.slice(0, firstH2Index);
+  const bodyRaw = firstH2Index === -1 ? "" : descriptionHtml.slice(firstH2Index);
 
-  const rawSections = body
-    ? body.split(/(?=<h2\b)/i).filter((part) => part.trim().length > 0)
+  const rawSections = bodyRaw
+    ? bodyRaw.split(/(?=<h2\b)/i).filter((part) => part.trim().length > 0)
     : [];
 
-  const removedStoryIndices = new Set();
-  let blockedStories = 0;
-  const processedSections = [];
+  // Extract top <ol> <li> entries mapped by 1-based position
+  const olMatch = preambleRaw.match(/<ol\b[^>]*>([\s\S]*?)<\/ol>/i);
+  const olItems = [];
+  if (olMatch) {
+    const liRe = /<li\b[^>]*>[\s\S]*?<\/li>/gi;
+    let m;
+    while ((m = liRe.exec(olMatch[1])) !== null) {
+      olItems.push(m[0]);
+    }
+  }
+
+  const totalStories = rawSections.length;
+  const blockedStories = [];
+  const keptStories = [];
+  const removedStoryNumbers = new Set();
+
+  let nextNumber = 1;
+  const keptSectionHtmls = [];
 
   for (let idx = 0; idx < rawSections.length; idx += 1) {
     const sectionHtml = rawSections[idx];
     const h2Match = sectionHtml.match(/<h2\b[^>]*>[\s\S]*?<\/h2>/i);
     const h2Html = h2Match ? h2Match[0] : "";
-    const storyTitle = extractStoryTitle(h2Html) || `Story #${idx + 1}`;
+    const storyTitle = extractStoryTitle(h2Html) || `第 ${idx + 1} 篇`;
     const storyNum = extractStoryNumber(h2Html) ?? idx + 1;
 
-    // Whole-story interception if mode === "section" or explicit blockSectionRules match
-    const activeSectionRules = mode === "section" ? [...blockRules, ...blockSectionRules] : blockSectionRules;
-    if (activeSectionRules.length > 0) {
-      const fullSectionText = makeMatchText(sectionHtml);
-      const sectionAllow = findFirstMatchingRule(fullSectionText, allowRules);
-      const sectionHit = sectionAllow ? null : findFirstMatchingRule(fullSectionText, activeSectionRules);
-      if (sectionHit) {
-        removedStoryIndices.add(storyNum);
-        blockedStories += 1;
-        totalBlocks += 1;
-        blockedEntries.push({
-          kind: "story",
-          storyTitle,
-          rule: sectionHit,
-          text: storyTitle,
-        });
-        if (marker) {
-          processedSections.push(
-            `<p><em>[已按关键词「${encodeXmlText(sectionHit)}」拦截整条新闻：${encodeXmlText(storyTitle)}]</em></p>`
-          );
-        }
-        continue;
-      }
-    }
+    const leadHtml = olItems[storyNum - 1] || "";
 
-    if (mode === "section") {
-      totalBlocks += 1;
-      keptBlocks += 1;
-      processedSections.push(sectionHtml);
-      continue;
-    }
+    // Split section into main article part (before <h3> HN metadata/comments) and comments part
+    const h3Index = sectionHtml.search(/<h3\b/i);
+    const mainPartHtml = h3Index === -1 ? sectionHtml : sectionHtml.slice(0, h3Index);
+    const commentsPartHtml = h3Index === -1 ? "" : sectionHtml.slice(h3Index);
 
-    // Paragraph-level interception inside this story section:
-    // Matches every <p>...</p> and every <li>...</li> individually.
-    let bodyParagraphTotal = 0;
-    let bodyParagraphBlocked = 0;
-    let sectionTotal = 0;
-    let sectionKept = 0;
-    const sectionBlocked = [];
+    const leadText = htmlToPlainText(leadHtml);
+    const mainText = htmlToPlainText(mainPartHtml);
+    const mainUrls = extractHrefList(mainPartHtml);
+    const commentsText = htmlToPlainText(commentsPartHtml);
 
-    let updatedSection = sectionHtml.replace(/<p\b[^>]*>[\s\S]*?<\/p>/gi, (pHtml) => {
-      const pureLink = isPureLinkParagraph(pHtml);
-      const matchText = makeMatchText(pHtml);
-      sectionTotal += 1;
-      if (!pureLink) bodyParagraphTotal += 1;
+    const primaryText = [storyTitle, leadText, mainText, mainUrls].filter(Boolean).join(" \n ");
+    const scanText = includeComments
+      ? `${primaryText} \n ${commentsText}`
+      : primaryText;
 
-      const allowHit = findFirstMatchingRule(matchText, allowRules);
-      const blockHit = allowHit ? null : findFirstMatchingRule(matchText, blockRules);
+    let hit = null;
+    let hitLocation = "标题/正文";
 
-      if (blockHit) {
-        if (!pureLink) bodyParagraphBlocked += 1;
-        sectionBlocked.push({
-          kind: pureLink ? "link" : "paragraph",
-          storyTitle,
-          rule: blockHit,
-          text: htmlToPlainText(pHtml),
-        });
-        return marker
-          ? `<p><em>[已拦截 1 段 · 命中「${encodeXmlText(blockHit)}」]</em></p>`
-          : "";
-      }
-
-      sectionKept += 1;
-      return pHtml;
-    });
-
-    updatedSection = updatedSection.replace(/<ul\b[^>]*>[\s\S]*?<\/ul>/gi, (ulHtml) => {
-      let liKept = 0;
-      const filteredUl = ulHtml.replace(/<li\b[^>]*>[\s\S]*?<\/li>/gi, (liHtml) => {
-        const matchText = makeMatchText(liHtml);
-        sectionTotal += 1;
-
-        const allowHit = findFirstMatchingRule(matchText, allowRules);
-        const blockHit = allowHit ? null : findFirstMatchingRule(matchText, blockRules);
-
-        if (blockHit) {
-          sectionBlocked.push({
-            kind: "comment",
-            storyTitle,
-            rule: blockHit,
-            text: htmlToPlainText(liHtml),
-          });
-          if (marker) {
-            liKept += 1;
-            return `<li><em>[已拦截 1 条评论 · 命中「${encodeXmlText(blockHit)}」]</em></li>`;
+    if (blockRules.length > 0) {
+      const allowed = findMatchingRule(scanText, allowRules);
+      if (!allowed) {
+        const primaryHit = findMatchingRule(primaryText, blockRules);
+        if (primaryHit) {
+          hit = primaryHit;
+          if (findMatchingRule(storyTitle, [blockRules.find((r) => r.raw === primaryHit.rule)])) {
+            hitLocation = "标题";
+          } else if (leadText && findMatchingRule(leadText, [blockRules.find((r) => r.raw === primaryHit.rule)])) {
+            hitLocation = "导读/正文";
+          } else {
+            hitLocation = "正文段落";
           }
-          return "";
+        } else if (includeComments && commentsText) {
+          const commentHit = findMatchingRule(commentsText, blockRules);
+          if (commentHit) {
+            hit = commentHit;
+            hitLocation = "HN 评论区";
+          }
         }
+      }
+    }
 
-        liKept += 1;
-        sectionKept += 1;
-        return liHtml;
+    if (hit) {
+      removedStoryNumbers.add(storyNum);
+      const excerptSource = hitLocation === "HN 评论区" ? commentsText : `${storyTitle} · ${mainText}`;
+      blockedStories.push({
+        originalIndex: storyNum,
+        title: storyTitle,
+        lead: leadText,
+        rule: hit.rule,
+        matchedTerm: hit.matchedTerm,
+        location: hitLocation,
+        excerpt: buildExcerpt(excerptSource, hit.matchedTerm),
       });
-
-      return liKept === 0 ? "" : filteredUl;
-    });
-
-    if (pruneEmpty && bodyParagraphTotal > 0 && bodyParagraphBlocked === bodyParagraphTotal) {
-      removedStoryIndices.add(storyNum);
-      blockedStories += 1;
-      totalBlocks += sectionBlocked.length;
-      blockedEntries.push(...sectionBlocked);
-      if (marker) {
-        processedSections.push(
-          `<p><em>[该条新闻正文段落已全部拦截，已自动收起：${encodeXmlText(storyTitle)}]</em></p>`
-        );
-      }
       continue;
     }
 
-    totalBlocks += sectionTotal;
-    keptBlocks += sectionKept;
-    blockedEntries.push(...sectionBlocked);
-    processedSections.push(updatedSection);
+    const finalSectionHtml = renumber ? renumberH2(sectionHtml, nextNumber) : sectionHtml;
+    keptStories.push({
+      originalIndex: storyNum,
+      displayIndex: renumber ? nextNumber : storyNum,
+      title: storyTitle,
+      lead: leadText,
+    });
+    keptSectionHtmls.push(finalSectionHtml);
+    nextNumber += 1;
   }
 
-  // Filter top <ol>...</ol> summary list
-  preamble = preamble.replace(/<ol\b[^>]*>[\s\S]*?<\/ol>/gi, (olHtml) => {
-    let olIndex = 0;
-    let olKept = 0;
-    const filteredOl = olHtml.replace(/<li\b[^>]*>[\s\S]*?<\/li>/gi, (liHtml) => {
-      olIndex += 1;
-      totalBlocks += 1;
-
-      if (removedStoryIndices.has(olIndex)) {
-        blockedEntries.push({
-          kind: "lead",
-          storyTitle: `顶部导读 #${olIndex}`,
-          rule: "关联新闻已收起",
-          text: htmlToPlainText(liHtml),
-        });
-        if (marker) {
-          olKept += 1;
-          return `<li><em>[已随正文拦截第 ${olIndex} 条导读]</em></li>`;
-        }
-        return "";
-      }
-
-      if (mode === "paragraph") {
-        const matchText = makeMatchText(liHtml);
-        const allowHit = findFirstMatchingRule(matchText, allowRules);
-        const blockHit = allowHit ? null : findFirstMatchingRule(matchText, blockRules);
-
-        if (blockHit) {
-          blockedEntries.push({
-            kind: "lead",
-            storyTitle: `顶部导读 #${olIndex}`,
-            rule: blockHit,
-            text: htmlToPlainText(liHtml),
-          });
-          if (marker) {
-            olKept += 1;
-            return `<li><em>[已拦截 1 条导读 · 命中「${encodeXmlText(blockHit)}」]</em></li>`;
-          }
-          return "";
-        }
-      }
-
-      olKept += 1;
-      keptBlocks += 1;
-      return liHtml;
-    });
-
-    return olKept === 0 ? "" : filteredOl;
-  });
-
-  // Also filter any stray <p> in preamble (for non-HN posts if ever present)
-  if (mode === "paragraph" && rawSections.length === 0) {
-    preamble = preamble.replace(/<p\b[^>]*>[\s\S]*?<\/p>/gi, (pHtml) => {
-      const matchText = makeMatchText(pHtml);
-      totalBlocks += 1;
-      const allowHit = findFirstMatchingRule(matchText, allowRules);
-      const blockHit = allowHit ? null : findFirstMatchingRule(matchText, blockRules);
-      if (blockHit) {
-        blockedEntries.push({
-          kind: "paragraph",
-          storyTitle: "正文",
-          rule: blockHit,
-          text: htmlToPlainText(pHtml),
-        });
-        return marker ? `<p><em>[已拦截 1 段 · 命中「${encodeXmlText(blockHit)}」]</em></p>` : "";
-      }
-      keptBlocks += 1;
-      return pHtml;
-    });
+  // Rebuild top <ol> keeping only non-removed story leads
+  let preambleFiltered = preambleRaw;
+  if (olMatch && removedStoryNumbers.size > 0) {
+    const keptLis = olItems.filter((_, i) => !removedStoryNumbers.has(i + 1));
+    const replacementOl = keptLis.length > 0 ? `<ol>\n${keptLis.join("\n")}\n</ol>` : "";
+    preambleFiltered = preambleRaw.replace(/<ol\b[^>]*>[\s\S]*?<\/ol>/i, () => replacementOl);
   }
 
-  let combined = `${preamble}${processedSections.join("\n")}`
+  let combined = `${preambleFiltered}\n${keptSectionHtmls.join("\n")}`
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-  if (!combined) {
-    combined = "<p>本期所有段落均已按当前关键词规则过滤。</p>";
+  if (totalStories > 0 && keptStories.length === 0) {
+    const h1Match = preambleRaw.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/i);
+    const h1Html = h1Match ? `${h1Match[0]}\n` : "";
+    combined = `${h1Html}<p>本期全部 ${totalStories} 篇文章均已命中当前屏蔽规则并被过滤。</p>`;
   }
 
   return {
     html: combined,
     stats: {
-      totalBlocks,
-      blockedCount: blockedEntries.length,
-      keptBlocks,
-      blockedStories,
+      totalStories,
+      blockedCount: blockedStories.length,
+      keptCount: keptStories.length,
     },
-    blockedEntries,
+    blockedStories,
+    keptStories,
   };
 }
 
@@ -456,34 +438,19 @@ function unwrapXmlContent(rawInner) {
 }
 
 /**
- * Filter full upstream RSS XML and return filtered RSS XML + preview metadata.
+ * Filter full upstream RSS XML using a structured config object.
  */
-export function filterRssXml(xmlString, options = {}) {
-  const {
-    block = [],
-    blockSection = [],
-    allow = [],
-    mode = "paragraph",
-    pruneEmpty = false,
-    caseSensitive = false,
-    marker = false,
-    statsInTitle = false,
-    selfUrl = "",
-  } = options;
+export function filterRssXml(xmlString, rawConfig = {}, { selfUrl = "" } = {}) {
+  const cfg = sanitizeConfig(rawConfig);
+  const { includeComments, renumber, caseSensitive, statsInTitle } = cfg.options;
 
-  const blockCompiled = compileRules(parseRuleList(block), { caseSensitive });
-  const sectionCompiled = compileRules(parseRuleList(blockSection), { caseSensitive });
-  const allowCompiled = compileRules(parseRuleList(allow), { caseSensitive });
-
-  const invalidRules = [
-    ...blockCompiled.invalid,
-    ...sectionCompiled.invalid,
-    ...allowCompiled.invalid,
-  ];
+  const blockCompiled = compileRules(cfg.rules, { caseSensitive });
+  const allowCompiled = compileRules(cfg.allowRules, { caseSensitive });
+  const invalidRules = [...blockCompiled.invalid, ...allowCompiled.invalid];
 
   const itemsPreview = [];
+  let totalStoriesAcrossFeed = 0;
   let totalBlockedAcrossFeed = 0;
-  let totalBlocksAcrossFeed = 0;
 
   let outputXml = xmlString.replace(/<item\b[^>]*>[\s\S]*?<\/item>/gi, (itemXml) => {
     const titleMatch = itemXml.match(/<title>([\s\S]*?)<\/title>/i);
@@ -500,8 +467,9 @@ export function filterRssXml(xmlString, options = {}) {
         title: originalTitle,
         link,
         pubDate,
-        stats: { totalBlocks: 0, blockedCount: 0, keptBlocks: 0, blockedStories: 0 },
-        blockedEntries: [],
+        stats: { totalStories: 0, blockedCount: 0, keptCount: 0 },
+        blockedStories: [],
+        keptStories: [],
         filteredHtml: "",
       });
       return itemXml;
@@ -510,22 +478,21 @@ export function filterRssXml(xmlString, options = {}) {
     const decodedDescHtml = unwrapXmlContent(descMatch[1]);
     const filtered = filterDescriptionHtml(decodedDescHtml, {
       blockRules: blockCompiled.compiled,
-      blockSectionRules: sectionCompiled.compiled,
       allowRules: allowCompiled.compiled,
-      mode,
-      pruneEmpty,
-      marker,
+      includeComments,
+      renumber,
     });
 
+    totalStoriesAcrossFeed += filtered.stats.totalStories;
     totalBlockedAcrossFeed += filtered.stats.blockedCount;
-    totalBlocksAcrossFeed += filtered.stats.totalBlocks;
 
     itemsPreview.push({
       title: originalTitle,
       link,
       pubDate,
       stats: filtered.stats,
-      blockedEntries: filtered.blockedEntries,
+      blockedStories: filtered.blockedStories,
+      keptStories: filtered.keptStories,
       filteredHtml: filtered.html,
     });
 
@@ -536,8 +503,7 @@ export function filterRssXml(xmlString, options = {}) {
     );
 
     if (statsInTitle && filtered.stats.blockedCount > 0 && titleMatch) {
-      const unitLabel = mode === "section" ? "条" : "段";
-      const nextTitle = `${originalTitle}（已拦截 ${filtered.stats.blockedCount} ${unitLabel}）`;
+      const nextTitle = `${originalTitle}（保留 ${filtered.stats.keptCount}/${filtered.stats.totalStories} 篇）`;
       nextItemXml = nextItemXml.replace(
         /<title>[\s\S]*?<\/title>/i,
         () => `<title>${encodeXmlText(nextTitle)}</title>`
@@ -547,16 +513,13 @@ export function filterRssXml(xmlString, options = {}) {
     return nextItemXml;
   });
 
-  // Update channel title subtly if rules are active
-  const hasRules = blockCompiled.compiled.length > 0 || sectionCompiled.compiled.length > 0;
-  if (hasRules) {
+  if (blockCompiled.compiled.length > 0) {
     outputXml = outputXml.replace(
       /(<channel\b[^>]*>[\s\S]*?<title>)([\s\S]*?)(<\/title>)/i,
-      (_, open, channelTitle, close) => `${open}${channelTitle.trim()} · 关键词过滤版${close}`
+      (_, open, channelTitle, close) => `${open}${channelTitle.trim()} · 已过滤${close}`
     );
   }
 
-  // Update atom:link self href to point to this Netlify endpoint
   if (selfUrl) {
     outputXml = outputXml.replace(
       /<atom:link\b[^>]*rel="self"[^>]*\/?>/i,
@@ -568,17 +531,13 @@ export function filterRssXml(xmlString, options = {}) {
     xml: outputXml,
     meta: {
       upstream: UPSTREAM_FEED_URL,
-      mode,
-      pruneEmpty,
-      caseSensitive,
-      marker,
-      statsInTitle,
-      activeBlockRules: blockCompiled.compiled.map((r) => r.raw),
-      activeBlockSectionRules: sectionCompiled.compiled.map((r) => r.raw),
-      activeAllowRules: allowCompiled.compiled.map((r) => r.raw),
+      updatedAt: cfg.updatedAt,
+      activeRuleCount: blockCompiled.compiled.length,
+      activeAllowCount: allowCompiled.compiled.length,
       invalidRules,
+      options: cfg.options,
       totalItems: itemsPreview.length,
-      totalBlocks: totalBlocksAcrossFeed,
+      totalStories: totalStoriesAcrossFeed,
       totalBlocked: totalBlockedAcrossFeed,
     },
     items: itemsPreview,

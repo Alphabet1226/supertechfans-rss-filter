@@ -1,9 +1,18 @@
 # Changelog
 
+## 2026-12-13 - v2.0.0
+
+- **架构升级为网页云端管理 + 固定无参数 RSS 订阅**：
+  - 接入 `@netlify/blobs` 强一致存储（`rss-filter-config` / `rules-v2`），新增 `/api/rules`（`GET`/`PUT`/`POST`）规则管理接口，并通过 `ADMIN_PASSCODE` 密钥鉴权保护写入与读取。
+  - 保存规则后自动调用 `@netlify/functions` 的 `purgeCache({ tags: ["rss-feed"] })` 立即刷新 `/rss.xml` 的 CDN 缓存。
+  - `/rss.xml` 不再依赖 URL 参数，直接读取云端规则实时输出标准合并版 RSS。
+- **升级智能整大段拦截引擎**：
+  - 命中关键词时自动整块移除对应文章（`<h2>` 标题 + 原文链接 + 摘要 `<p>` + `<h3>` HN 热度 + 全部 `<ul>` 评论 + 顶部 `<ol>` 对应导读），并支持自动重新编号剩余文章。
+  - 默认只匹配标题、导读、正文与原文链接，避免 HN 评论区歪楼误杀（可选开启评论区扫描）。
+  - 新增组合词（`词1+词2` 同时命中拦截）、单条规则独立暂停/启用开关。
+- **重构网页管理台 (`public/index.html`)**：
+  - 新增密码解锁界面、云端实时同步状态指示、规则启用/暂停/删除交互、白名单管理，以及近 5 期逐日切换的整篇拦截高亮预览台。
+
 ## 2026-12-13 - v1.0.0
 
-- 初始化零依赖 Netlify Function RSS 过滤器（`netlify/functions/rss.mjs`、`netlify/functions/lib/filter.mjs`）。
-- 支持对 `https://supertechfans.com/cn/index.xml` 按单段文字（`<p>`、顶部导读 `<li>`、HN 评论 `<li>`）精准关键词/正则拦截，保持每日合并版 `<item>` 输出。
-- 支持白名单放行词（`allow`）、Unicode 连字符归一化（兼容 `GPT‑6.3` 与 `GPT-6.3`）、可选空新闻收起（`pruneEmpty`）、占位提示（`marker`）、标题统计（`stats`）及环境变量默认词库。
-- 配置 Netlify CDN 持久缓存与精准 `Netlify-Vary` 参数键。
-- 新增零依赖单页规则生成器与最新一期实时预览界面（`public/index.html`）。
+- 初始化零依赖 Netlify Function RSS 过滤器与单页规则预览界面。
