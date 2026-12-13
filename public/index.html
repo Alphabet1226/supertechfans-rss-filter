@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SuperTechFans HN 精准单段拦截 RSS</title>
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --surface: #ffffff;
+      --surface-subtle: #faf9f7;
+      --border: rgba(24, 24, 27, 0.09);
+      --border-strong: rgba(24, 24, 27, 0.16);
+      --text: #18181b;
+      --text-secondary: #52525b;
+      --text-muted: #71717a;
+      --accent: #ea580c;
+      --accent-hover: #c2410c;
+      --accent-soft: rgba(234, 88, 12, 0.09);
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.09);
+      --success: #059669;
+      --success-soft: rgba(5, 150, 105, 0.1);
+      --regex: #6d28d9;
+      --regex-soft: rgba(109, 40, 217, 0.09);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+      --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.045), 0 1px 3px rgba(0, 0, 0, 0.03);
+      --radius-lg: 16px;
+      --radius-md: 11px;
+      --radius-sm: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111113;
+        --surface: #18181b;
+        --surface-subtle: #1f1f23;
+        --border: rgba(255, 255, 255, 0.09);
+        --border-strong: rgba(255, 255, 255, 0.17);
+        --text: #f4f4f5;
+        --text-secondary: #a1a1aa;
+        --text-muted: #71717a;
+        --accent: #fb923c;
+        --accent-hover: #f97316;
+        --accent-soft: rgba(251, 146, 60, 0.14);
+        --danger: #f87171;
+        --danger-soft: rgba(248, 113, 113, 0.14);
+        --success: #34d399;
+        --success-soft: rgba(52, 211, 153, 0.14);
+        --regex: #a78bfa;
+        --regex-soft: rgba(167, 139, 250, 0.14);
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+        --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 36px 20px 72px;
+    }
+
+    header {
+      margin-bottom: 24px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .eyebrow-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 3.6vw, 31px);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.25;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 15px;
+      color: var(--text-secondary);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    .section-label {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .section-label label,
+    .section-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .field-group {
+      margin-bottom: 20px;
+    }
+
+    .field-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .chip-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      min-height: 46px;
+      padding: 7px 10px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+      cursor: text;
+    }
+
+    .chip-box:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px 3px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.35;
+      background: var(--danger-soft);
+      color: var(--danger);
+      max-width: 100%;
+    }
+
+    .chip.regex {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--regex-soft);
+      color: var(--regex);
+    }
+
+    .chip.allow {
+      background: var(--success-soft);
+      color: var(--success);
+    }
+
+    .chip button {
+      border: none;
+      background: transparent;
+      color: inherit;
+      opacity: 0.72;
+      cursor: pointer;
+      padding: 0 2px;
+      font-size: 15px;
+      line-height: 1;
+      border-radius: 50%;
+    }
+
+    .chip button:hover {
+      opacity: 1;
+    }
+
+    .chip-input {
+      flex: 1 1 180px;
+      min-width: 140px;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+      padding: 4px 2px;
+    }
+
+    .chip-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .chip-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .quick-tags {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .quick-tag {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .quick-tag:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      margin: 20px 0;
+    }
+
+    .segmented {
+      display: inline-flex;
+      padding: 3px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      gap: 2px;
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 13px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .segmented button.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .toggle-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-item input {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .url-panel {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+    }
+
+    .url-display {
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      outline: none;
+      margin-bottom: 12px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 9px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 9px 16px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+      border: 1px solid transparent;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-muted);
+      padding: 6px 10px;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+
+    .btn-ghost:hover {
+      color: var(--danger);
+    }
+
+    /* Preview Panel */
+    .preview-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .stat-card {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .stat-value {
+      font-size: 22px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .stat-value.blocked {
+      color: var(--danger);
+    }
+
+    .stat-value.kept {
+      color: var(--success);
+    }
+
+    .tabs {
+      display: inline-flex;
+      gap: 6px;
+      background: var(--surface-subtle);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+
+    .tabs button {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .tabs button.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .blocked-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .blocked-item {
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--danger);
+      background: var(--surface-subtle);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+
+    .blocked-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .badge-rule {
+      font-family: var(--font-mono);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .blocked-text {
+      font-size: 14px;
+      color: var(--text);
+      margin: 0;
+      word-break: break-word;
+    }
+
+    .article-preview {
+      font-size: 14.5px;
+      line-height: 1.75;
+      color: var(--text);
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+
+    .article-preview h1 {
+      font-size: 20px;
+      margin: 0 0 12px;
+    }
+
+    .article-preview h2 {
+      font-size: 16.5px;
+      margin: 24px 0 8px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .article-preview h3 {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin: 12px 0 6px;
+    }
+
+    .article-preview p {
+      margin: 8px 0;
+      color: var(--text);
+    }
+
+    .article-preview ol,
+    .article-preview ul {
+      padding-left: 20px;
+      margin: 8px 0 12px;
+    }
+
+    .article-preview li {
+      margin-bottom: 6px;
+    }
+
+    .article-preview a {
+      color: var(--accent);
+      text-decoration: none;
+      word-break: break-all;
+    }
+
+    .article-preview a:hover {
+      text-decoration: underline;
+    }
+
+    .article-preview a.anchor {
+      display: none;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .status-note {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 10px;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 28px;
+    }
+
+    footer a {
+      color: var(--text-secondary);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 640px) {
+      .container {
+        padding: 22px 14px 56px;
+      }
+      .card {
+        padding: 18px 16px;
+      }
+      .stats-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <div class="eyebrow">
+        <span class="eyebrow-dot"></span>
+        SuperTechFans · 每日合并版 · 单段精准过滤
+      </div>
+      <h1>Hacker News 摘要关键词拦截器</h1>
+      <p class="subtitle">不按天屏蔽整期内容，只精准剔除命中关键词的单个段落或评论条目，实时输出标准 RSS。</p>
+    </header>
+
+    <section class="card">
+      <div class="field-group">
+        <div class="section-label">
+          <label for="blockInput">拦截关键词（支持普通词与 <code>/正则/</code>）</label>
+          <span class="hint">回车或逗号添加，支持一次粘贴多词</span>
+        </div>
+        <div class="chip-box" id="blockBox">
+          <input id="blockInput" class="chip-input" type="text" placeholder="输入关键词后回车，例如：OpenAI、加密货币、/GPT-\d/i" autocomplete="off" />
+        </div>
+        <div class="chip-actions">
+          <div class="quick-tags">
+            <span class="hint">快速试试：</span>
+            <button type="button" class="quick-tag" data-add-block="OpenAI">+ OpenAI</button>
+            <button type="button" class="quick-tag" data-add-block="Claude">+ Claude</button>
+            <button type="button" class="quick-tag" data-add-block="Apple">+ Apple</button>
+            <button type="button" class="quick-tag" data-add-block="Windows">+ Windows</button>
+            <button type="button" class="quick-tag" data-add-block="/GPT-\d/i">+ /GPT-\d/i</button>
+          </div>
+          <button type="button" class="btn btn-ghost" id="clearBlockBtn">清空拦截词</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <div class="section-label">
+          <label for="allowInput">白名单放行词（可选）</label>
+          <span class="hint">命中白名单的段落强制保留，优先级高于拦截词</span>
+        </div>
+        <div class="chip-box" id="allowBox">
+          <input id="allowInput" class="chip-input" type="text" placeholder="例如：开源、本地、免费" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div>
+          <div class="section-title" style="margin-bottom: 6px;">拦截粒度</div>
+          <div class="segmented" role="tablist" aria-label="拦截粒度">
+            <button type="button" class="active" data-mode="paragraph">精确单段文字（默认）</button>
+            <button type="button" data-mode="section">整条新闻块</button>
+          </div>
+        </div>
+
+        <div class="toggles">
+          <label class="toggle-item" id="pruneEmptyWrap">
+            <input type="checkbox" id="optPruneEmpty" />
+            正文全删时收起该新闻骨架
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="optMarker" />
+            显示拦截占位提示
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="optStats" />
+            标题附带拦截数
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="optCase" />
+            区分大小写
+          </label>
+        </div>
+      </div>
+
+      <div class="url-panel">
+        <div class="section-label">
+          <span class="section-title">专属 RSS 订阅地址（复制到 RSS 阅读器）</span>
+          <span class="hint">修改上方规则后地址实时更新，无需重新部署</span>
+        </div>
+        <input id="rssUrlInput" class="url-display" type="text" readonly />
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="copyBtn">复制 RSS 链接</button>
+          <button type="button" class="btn btn-secondary" id="previewBtn">预览最新一期过滤效果</button>
+          <a id="openXmlLink" class="btn btn-secondary" href="/rss.xml" target="_blank" rel="noopener noreferrer">打开 XML 源</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="preview-header">
+        <div>
+          <div class="section-title" id="previewTitle">最新一期实时预览</div>
+          <div class="hint" id="previewMeta">点击上方「预览最新一期过滤效果」或修改关键词后自动拉取真实源验证</div>
+        </div>
+        <div class="tabs" role="tablist">
+          <button type="button" class="active" data-tab="blocked" id="tabBlocked">被拦截的段落 (0)</button>
+          <button type="button" data-tab="rendered" id="tabRendered">过滤后成稿</button>
+        </div>
+      </div>
+
+      <div class="stats-strip">
+        <div class="stat-card">
+          <div class="stat-label">扫描段落 / 条目</div>
+          <div class="stat-value" id="statTotal">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">已精准拦截</div>
+          <div class="stat-value blocked" id="statBlocked">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">完整保留</div>
+          <div class="stat-value kept" id="statKept">-</div>
+        </div>
+      </div>
+
+      <div id="previewContent">
+        <div class="empty-state">正在加载最新一期数据…</div>
+      </div>
+    </section>
+
+    <footer>
+      上游源：<a href="https://supertechfans.com/cn/index.xml" target="_blank" rel="noopener noreferrer">SuperTechFans Hacker News 中文每日摘要</a>
+      · 也可通过 Netlify 环境变量 <code>DEFAULT_BLOCK_KEYWORDS</code> 配置免参数默认词库
+    </footer>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "stf_rss_filter_state_v1";
+    const KIND_LABELS = {
+      lead: "顶部导读",
+      paragraph: "正文段落",
+      comment: "HN 评论",
+      link: "原文链接",
+      story: "整条新闻",
+    };
+
+    const state = {
+      block: [],
+      allow: [],
+      mode: "paragraph",
+      pruneEmpty: false,
+      marker: false,
+      stats: false,
+      caseSensitive: false,
+      activeTab: "blocked",
+      lastPreview: null,
+    };
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        if (saved && typeof saved === "object") {
+          if (Array.isArray(saved.block)) state.block = saved.block.filter(Boolean);
+          if (Array.isArray(saved.allow)) state.allow = saved.allow.filter(Boolean);
+          if (saved.mode === "section" || saved.mode === "paragraph") state.mode = saved.mode;
+          state.pruneEmpty = Boolean(saved.pruneEmpty);
+          state.marker = Boolean(saved.marker);
+          state.stats = Boolean(saved.stats);
+          state.caseSensitive = Boolean(saved.caseSensitive);
+        }
+      } catch {}
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          block: state.block,
+          allow: state.allow,
+          mode: state.mode,
+          pruneEmpty: state.pruneEmpty,
+          marker: state.marker,
+          stats: state.stats,
+          caseSensitive: state.caseSensitive,
+        }));
+      } catch {}
+    }
+
+    function splitTokens(raw) {
+      const tokens = [];
+      let cur = "";
+      let inRegex = false;
+      let escaped = false;
+      for (let i = 0; i < raw.length; i += 1) {
+        const ch = raw[i];
+        if (escaped) { cur += ch; escaped = false; continue; }
+        if (ch === "\\" && inRegex) { cur += ch; escaped = true; continue; }
+        if (ch === "/" && (!inRegex ? cur.trim() === "" : true)) {
+          inRegex = !inRegex;
+          cur += ch;
+          continue;
+        }
+        if (!inRegex && (ch === "," || ch === "，" || ch === "\n" || ch === "\r" || ch === ";" || ch === "；")) {
+          if (cur.trim()) tokens.push(cur.trim());
+          cur = "";
+          continue;
+        }
+        cur += ch;
+      }
+      if (cur.trim()) tokens.push(cur.trim());
+      return tokens;
+    }
+
+    function addTokens(listKey, raw) {
+      const tokens = splitTokens(raw);
+      let changed = false;
+      for (const token of tokens) {
+        if (!state[listKey].includes(token)) {
+          state[listKey].push(token);
+          changed = true;
+        }
+      }
+      if (changed) {
+        saveState();
+        renderAll();
+        schedulePreview();
+      }
+    }
+
+    function removeToken(listKey, token) {
+      state[listKey] = state[listKey].filter((t) => t !== token);
+      saveState();
+      renderAll();
+      schedulePreview();
+    }
+
+    function buildQueryParams() {
+      const params = new URLSearchParams();
+      if (state.block.length > 0) params.set("block", state.block.join(","));
+      if (state.allow.length > 0) params.set("allow", state.allow.join(","));
+      if (state.mode !== "paragraph") params.set("mode", state.mode);
+      if (state.pruneEmpty && state.mode === "paragraph") params.set("pruneEmpty", "1");
+      if (state.marker) params.set("marker", "1");
+      if (state.stats) params.set("stats", "1");
+      if (state.caseSensitive) params.set("case", "1");
+      return params;
+    }
+
+    function buildRssUrl() {
+      const params = buildQueryParams();
+      const qs = params.toString();
+      return `${window.location.origin}/rss.xml${qs ? `?${qs}` : ""}`;
+    }
+
+    function renderChips(boxId, inputId, listKey) {
+      const box = document.getElementById(boxId);
+      const input = document.getElementById(inputId);
+      box.querySelectorAll(".chip").forEach((el) => el.remove());
+
+      for (const token of state[listKey]) {
+        const chip = document.createElement("span");
+        const isRegex = /^\/.+\/[a-z]*$/i.test(token);
+        chip.className = `chip ${listKey === "allow" ? "allow" : ""} ${isRegex ? "regex" : ""}`.trim();
+        const label = document.createElement("span");
+        label.textContent = token;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("aria-label", `删除 ${token}`);
+        btn.textContent = "×";
+        btn.addEventListener("click", () => removeToken(listKey, token));
+        chip.append(label, btn);
+        box.insertBefore(chip, input);
+      }
+    }
+
+    function renderAll() {
+      renderChips("blockBox", "blockInput", "block");
+      renderChips("allowBox", "allowInput", "allow");
+
+      document.querySelectorAll("[data-mode]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.mode === state.mode);
+      });
+      document.getElementById("pruneEmptyWrap").style.display =
+        state.mode === "paragraph" ? "inline-flex" : "none";
+
+      document.getElementById("optPruneEmpty").checked = state.pruneEmpty;
+      document.getElementById("optMarker").checked = state.marker;
+      document.getElementById("optStats").checked = state.stats;
+      document.getElementById("optCase").checked = state.caseSensitive;
+
+      const rssUrl = buildRssUrl();
+      document.getElementById("rssUrlInput").value = rssUrl;
+      document.getElementById("openXmlLink").href = rssUrl;
+    }
+
+    const ALLOWED_TAGS = new Set(["H1", "H2", "H3", "P", "OL", "UL", "LI", "A", "CODE", "EM", "STRONG"]);
+
+    function sanitizeHtmlToFragment(html) {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const out = document.createDocumentFragment();
+
+      function walk(node, target) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          target.appendChild(document.createTextNode(node.textContent || ""));
+          return;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+        const tag = node.tagName.toUpperCase();
+        if (!ALLOWED_TAGS.has(tag)) {
+          node.childNodes.forEach((child) => walk(child, target));
+          return;
+        }
+
+        if (tag === "A" && node.classList.contains("anchor")) return;
+
+        const el = document.createElement(tag.toLowerCase());
+        if (tag === "A") {
+          const href = node.getAttribute("href") || "";
+          if (/^https?:\/\//i.test(href)) {
+            el.setAttribute("href", href);
+            el.setAttribute("target", "_blank");
+            el.setAttribute("rel", "noopener noreferrer");
+          }
+        }
+        node.childNodes.forEach((child) => walk(child, el));
+        target.appendChild(el);
+      }
+
+      doc.body.childNodes.forEach((child) => walk(child, out));
+      return out;
+    }
+
+    function renderPreview() {
+      const container = document.getElementById("previewContent");
+      const data = state.lastPreview;
+      if (!data || !data.items || data.items.length === 0) {
+        container.innerHTML = '<div class="empty-state">暂无可预览的条目</div>';
+        return;
+      }
+
+      const item = data.items[0];
+      document.getElementById("previewTitle").textContent = item.title || "最新一期实时预览";
+      document.getElementById("previewMeta").textContent = item.pubDate
+        ? `发布时间：${item.pubDate} · 仅预览最新一期，实际 RSS 包含上游全部期数`
+        : "仅预览最新一期，实际 RSS 包含上游全部期数";
+
+      const blockedCount = item.stats?.blockedCount ?? 0;
+      const totalBlocks = item.stats?.totalBlocks ?? 0;
+      const keptBlocks = item.stats?.keptBlocks ?? 0;
+
+      document.getElementById("statTotal").textContent = totalBlocks > 0 ? String(totalBlocks) : "未设规则";
+      document.getElementById("statBlocked").textContent = String(blockedCount);
+      document.getElementById("statKept").textContent = totalBlocks > 0 ? String(keptBlocks) : "全部保留";
+      document.getElementById("tabBlocked").textContent = `被拦截的段落 (${blockedCount})`;
+
+      document.querySelectorAll("[data-tab]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === state.activeTab);
+      });
+
+      container.innerHTML = "";
+
+      if (state.activeTab === "blocked") {
+        if (state.block.length === 0 && (data.meta?.activeBlockRules?.length || 0) === 0) {
+          container.innerHTML = '<div class="empty-state">尚未添加拦截关键词。在上方输入一个关键词（或点击「快速试试」），即可实时查看哪些段落会被精准剔除。</div>';
+          return;
+        }
+        if (!item.blockedEntries || item.blockedEntries.length === 0) {
+          container.innerHTML = '<div class="empty-state">最新一期中没有段落命中当前关键词，全部段落均被完整保留。</div>';
+          return;
+        }
+
+        const list = document.createElement("div");
+        list.className = "blocked-list";
+        for (const entry of item.blockedEntries) {
+          const card = document.createElement("div");
+          card.className = "blocked-item";
+
+          const meta = document.createElement("div");
+          meta.className = "blocked-meta";
+
+          const kindBadge = document.createElement("span");
+          kindBadge.className = "badge";
+          kindBadge.textContent = KIND_LABELS[entry.kind] || entry.kind;
+
+          const ruleBadge = document.createElement("span");
+          ruleBadge.className = "badge badge-rule";
+          ruleBadge.textContent = `命中: ${entry.rule}`;
+
+          const source = document.createElement("span");
+          source.textContent = entry.storyTitle || "";
+
+          meta.append(kindBadge, ruleBadge, source);
+
+          const text = document.createElement("p");
+          text.className = "blocked-text";
+          text.textContent = entry.text;
+
+          card.append(meta, text);
+          list.appendChild(card);
+        }
+        container.appendChild(list);
+      } else {
+        const wrapper = document.createElement("article");
+        wrapper.className = "article-preview";
+        wrapper.appendChild(sanitizeHtmlToFragment(item.filteredHtml || ""));
+        container.appendChild(wrapper);
+      }
+    }
+
+    let previewTimer = null;
+    let activeAbort = null;
+
+    function schedulePreview() {
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(fetchPreview, 280);
+    }
+
+    async function fetchPreview() {
+      if (activeAbort) activeAbort.abort();
+      activeAbort = new AbortController();
+
+      const container = document.getElementById("previewContent");
+      container.innerHTML = '<div class="empty-state">正在拉取最新一期并执行实时过滤…</div>';
+
+      try {
+        const params = buildQueryParams();
+        params.set("limit", "1");
+        const res = await fetch(`/api/preview?${params.toString()}`, {
+          signal: activeAbort.signal,
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        state.lastPreview = await res.json();
+        renderPreview();
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        container.innerHTML = `<div class="empty-state">预览加载失败（${err.message}）。请稍后重试。</div>`;
+      }
+    }
+
+    function bindChipInput(boxId, inputId, listKey) {
+      const box = document.getElementById(boxId);
+      const input = document.getElementById(inputId);
+
+      box.addEventListener("click", () => input.focus());
+
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === "," || e.key === "，") {
+          e.preventDefault();
+          if (input.value.trim()) {
+            addTokens(listKey, input.value);
+            input.value = "";
+          }
+        } else if (e.key === "Backspace" && !input.value && state[listKey].length > 0) {
+          state[listKey].pop();
+          saveState();
+          renderAll();
+          schedulePreview();
+        }
+      });
+
+      input.addEventListener("blur", () => {
+        if (input.value.trim()) {
+          addTokens(listKey, input.value);
+          input.value = "";
+        }
+      });
+
+      input.addEventListener("paste", (e) => {
+        const text = (e.clipboardData || window.clipboardData).getData("text");
+        if (/[,\n，;；]/.test(text)) {
+          e.preventDefault();
+          addTokens(listKey, text);
+          input.value = "";
+        }
+      });
+    }
+
+    loadState();
+    bindChipInput("blockBox", "blockInput", "block");
+    bindChipInput("allowBox", "allowInput", "allow");
+
+    document.querySelectorAll("[data-add-block]").forEach((btn) => {
+      btn.addEventListener("click", () => addTokens("block", btn.dataset.addBlock));
+    });
+
+    document.getElementById("clearBlockBtn").addEventListener("click", () => {
+      state.block = [];
+      saveState();
+      renderAll();
+      schedulePreview();
+    });
+
+    document.querySelectorAll("[data-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.mode = btn.dataset.mode;
+        saveState();
+        renderAll();
+        schedulePreview();
+      });
+    });
+
+    const toggleBindings = [
+      ["optPruneEmpty", "pruneEmpty"],
+      ["optMarker", "marker"],
+      ["optStats", "stats"],
+      ["optCase", "caseSensitive"],
+    ];
+    for (const [id, key] of toggleBindings) {
+      document.getElementById(id).addEventListener("change", (e) => {
+        state[key] = e.target.checked;
+        saveState();
+        renderAll();
+        schedulePreview();
+      });
+    }
+
+    document.querySelectorAll("[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeTab = btn.dataset.tab;
+        renderPreview();
+      });
+    });
+
+    document.getElementById("previewBtn").addEventListener("click", fetchPreview);
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("copyBtn");
+      const url = document.getElementById("rssUrlInput").value;
+      try {
+        await navigator.clipboard.writeText(url);
+        btn.textContent = "已复制 ✓";
+        setTimeout(() => { btn.textContent = "复制 RSS 链接"; }, 1800);
+      } catch {
+        const input = document.getElementById("rssUrlInput");
+        input.select();
+        document.execCommand("copy");
+        btn.textContent = "已复制 ✓";
+        setTimeout(() => { btn.textContent = "复制 RSS 链接"; }, 1800);
+      }
+    });
+
+    renderAll();
+    fetchPreview();
+  </script>
+</body>
+</html>
