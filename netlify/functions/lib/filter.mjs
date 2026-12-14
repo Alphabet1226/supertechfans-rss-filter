@@ -67,6 +67,7 @@ export function defaultConfig() {
     allowRules: [],
     options: {
       includeComments: false,
+      titleOnly: false,
       renumber: true,
       caseSensitive: false,
       statsInTitle: false,
@@ -134,6 +135,7 @@ export function sanitizeConfig(raw) {
     allowRules,
     options: {
       includeComments: Boolean(opts.includeComments),
+      titleOnly: Boolean(opts.titleOnly),
       renumber: opts.renumber !== false,
       caseSensitive: Boolean(opts.caseSensitive),
       statsInTitle: Boolean(opts.statsInTitle),
@@ -295,6 +297,7 @@ export function filterDescriptionHtml(descriptionHtml, options = {}) {
     blockRules = [],
     allowRules = [],
     includeComments = false,
+    titleOnly = false,
     renumber = true,
   } = options;
 
@@ -340,17 +343,20 @@ export function filterDescriptionHtml(descriptionHtml, options = {}) {
     const commentsPartHtml = h3Index === -1 ? "" : sectionHtml.slice(h3Index);
 
     const leadText = htmlToPlainText(leadHtml);
-    const mainText = htmlToPlainText(mainPartHtml);
-    const mainUrls = extractHrefList(mainPartHtml);
-    const commentsText = htmlToPlainText(commentsPartHtml);
+    const mainText = titleOnly ? "" : htmlToPlainText(mainPartHtml);
+    const mainUrls = titleOnly ? "" : extractHrefList(mainPartHtml);
+    const commentsText = titleOnly || !includeComments ? "" : htmlToPlainText(commentsPartHtml);
 
-    const primaryText = [storyTitle, leadText, mainText, mainUrls].filter(Boolean).join(" \n ");
-    const scanText = includeComments
+    // titleOnly: only the <h2> story title is visible to block & allow rules.
+    const primaryText = titleOnly
+      ? storyTitle
+      : [storyTitle, leadText, mainText, mainUrls].filter(Boolean).join(" \n ");
+    const scanText = includeComments && !titleOnly
       ? `${primaryText} \n ${commentsText}`
       : primaryText;
 
     let hit = null;
-    let hitLocation = "标题/正文";
+    let hitLocation = titleOnly ? "标题" : "标题/正文";
 
     if (blockRules.length > 0) {
       const allowed = findMatchingRule(scanText, allowRules);
@@ -358,14 +364,17 @@ export function filterDescriptionHtml(descriptionHtml, options = {}) {
         const primaryHit = findMatchingRule(primaryText, blockRules);
         if (primaryHit) {
           hit = primaryHit;
-          if (findMatchingRule(storyTitle, [blockRules.find((r) => r.raw === primaryHit.rule)])) {
-            hitLocation = "标题";
-          } else if (leadText && findMatchingRule(leadText, [blockRules.find((r) => r.raw === primaryHit.rule)])) {
-            hitLocation = "导读/正文";
-          } else {
-            hitLocation = "正文段落";
+          if (!titleOnly) {
+            const hitRule = blockRules.find((r) => r.raw === primaryHit.rule);
+            if (hitRule && findMatchingRule(storyTitle, [hitRule])) {
+              hitLocation = "标题";
+            } else if (leadText && hitRule && findMatchingRule(leadText, [hitRule])) {
+              hitLocation = "导读/正文";
+            } else {
+              hitLocation = "正文段落";
+            }
           }
-        } else if (includeComments && commentsText) {
+        } else if (!titleOnly && includeComments && commentsText) {
           const commentHit = findMatchingRule(commentsText, blockRules);
           if (commentHit) {
             hit = commentHit;
@@ -377,7 +386,12 @@ export function filterDescriptionHtml(descriptionHtml, options = {}) {
 
     if (hit) {
       removedStoryNumbers.add(storyNum);
-      const excerptSource = hitLocation === "HN 评论区" ? commentsText : `${storyTitle} · ${mainText}`;
+      const excerptSource =
+        hitLocation === "HN 评论区"
+          ? commentsText
+          : titleOnly
+            ? storyTitle
+            : `${storyTitle} · ${mainText}`;
       blockedStories.push({
         originalIndex: storyNum,
         title: storyTitle,
@@ -442,7 +456,7 @@ function unwrapXmlContent(rawInner) {
  */
 export function filterRssXml(xmlString, rawConfig = {}, { selfUrl = "" } = {}) {
   const cfg = sanitizeConfig(rawConfig);
-  const { includeComments, renumber, caseSensitive, statsInTitle } = cfg.options;
+  const { includeComments, titleOnly, renumber, caseSensitive, statsInTitle } = cfg.options;
 
   const blockCompiled = compileRules(cfg.rules, { caseSensitive });
   const allowCompiled = compileRules(cfg.allowRules, { caseSensitive });
@@ -480,6 +494,7 @@ export function filterRssXml(xmlString, rawConfig = {}, { selfUrl = "" } = {}) {
       blockRules: blockCompiled.compiled,
       allowRules: allowCompiled.compiled,
       includeComments,
+      titleOnly,
       renumber,
     });
 

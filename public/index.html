@@ -409,6 +409,41 @@
       cursor: pointer;
     }
 
+    .toggle-item.disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .toggle-item.disabled input {
+      cursor: not-allowed;
+    }
+
+    .scope-note {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      padding: 9px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .scope-note .scope-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex: none;
+    }
+
+    .scope-note strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
     /* Preview Panel */
     .date-pills {
       display: flex;
@@ -580,6 +615,14 @@
       line-height: 1.4;
     }
 
+    .blocked-title mark {
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-weight: 700;
+      padding: 0 3px;
+      border-radius: 4px;
+    }
+
     .blocked-excerpt {
       margin: 0;
       font-size: 13.5px;
@@ -723,8 +766,12 @@
 
         <div class="toggles">
           <label class="toggle-item">
+            <input type="checkbox" id="optTitleOnly" />
+            只扫描标题（不扫导读、正文、链接与 HN 评论）
+          </label>
+          <label class="toggle-item">
             <input type="checkbox" id="optIncludeComments" />
-            同时扫描 HN 评论区（默认只看标题、导读与正文，防止评论歪楼误杀）
+            同时扫描 HN 评论区（防止评论歪楼误杀）
           </label>
           <label class="toggle-item">
             <input type="checkbox" id="optRenumber" />
@@ -738,6 +785,11 @@
             <input type="checkbox" id="optCaseSensitive" />
             区分大小写
           </label>
+        </div>
+
+        <div class="scope-note" id="scopeNote">
+          <span class="scope-dot"></span>
+          <span id="scopeNoteText">当前扫描范围：标题 + 导读 + 正文摘要</span>
         </div>
       </section>
 
@@ -802,6 +854,7 @@
         allowRules: [],
         options: {
           includeComments: false,
+          titleOnly: false,
           renumber: true,
           caseSensitive: false,
           statsInTitle: false,
@@ -995,15 +1048,33 @@
       }
     }
 
+    function renderScopeNote() {
+      const opts = appState.config.options || {};
+      const scope = opts.titleOnly
+        ? "当前扫描范围：<strong>仅标题</strong>（白名单同样只匹配标题）"
+        : opts.includeComments
+          ? "当前扫描范围：<strong>标题 + 导读 + 正文 + HN 评论区</strong>"
+          : "当前扫描范围：<strong>标题 + 导读 + 正文摘要</strong>";
+      document.getElementById("scopeNoteText").innerHTML = scope;
+    }
+
     function renderConfig() {
       renderRuleChips("rulesGrid", "rules", false);
       renderRuleChips("allowGrid", "allowRules", true);
 
       const opts = appState.config.options || {};
-      document.getElementById("optIncludeComments").checked = Boolean(opts.includeComments);
+      const titleOnly = Boolean(opts.titleOnly);
+      const commentsInput = document.getElementById("optIncludeComments");
+
+      document.getElementById("optTitleOnly").checked = titleOnly;
+      commentsInput.checked = titleOnly ? false : Boolean(opts.includeComments);
+      commentsInput.disabled = titleOnly;
+      commentsInput.closest(".toggle-item").classList.toggle("disabled", titleOnly);
       document.getElementById("optRenumber").checked = opts.renumber !== false;
       document.getElementById("optStatsInTitle").checked = Boolean(opts.statsInTitle);
       document.getElementById("optCaseSensitive").checked = Boolean(opts.caseSensitive);
+
+      renderScopeNote();
     }
 
     function addRulesFromInput(inputId, listKey) {
@@ -1189,13 +1260,22 @@
 
           const title = document.createElement("h3");
           title.className = "blocked-title";
-          title.textContent = story.title;
+          if (story.location === "标题" && story.matchedTerm) {
+            appendHighlightedText(title, story.title, story.matchedTerm);
+          } else {
+            title.textContent = story.title;
+          }
 
-          const excerpt = document.createElement("p");
-          excerpt.className = "blocked-excerpt";
-          appendHighlightedText(excerpt, story.excerpt || story.lead || "", story.matchedTerm);
+          card.append(badges, title);
 
-          card.append(badges, title, excerpt);
+          // 标题命中时标题本身已高亮，不再重复展示同源摘要
+          if (story.location !== "标题") {
+            const excerpt = document.createElement("p");
+            excerpt.className = "blocked-excerpt";
+            appendHighlightedText(excerpt, story.excerpt || story.lead || "", story.matchedTerm);
+            card.appendChild(excerpt);
+          }
+
           list.appendChild(card);
         }
         body.appendChild(list);
@@ -1260,6 +1340,7 @@
     });
 
     const optBindings = [
+      ["optTitleOnly", "titleOnly"],
       ["optIncludeComments", "includeComments"],
       ["optRenumber", "renumber"],
       ["optStatsInTitle", "statsInTitle"],
@@ -1268,6 +1349,13 @@
     for (const [id, key] of optBindings) {
       document.getElementById(id).addEventListener("change", (e) => {
         appState.config.options[key] = e.target.checked;
+        if (key === "titleOnly") {
+          // 标题模式下评论区扫描没有意义，强制关闭避免状态自相矛盾
+          if (e.target.checked) appState.config.options.includeComments = false;
+          renderConfig();
+        } else {
+          renderScopeNote();
+        }
         schedulePersist();
       });
     }
