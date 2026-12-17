@@ -59,6 +59,17 @@ export function htmlToPlainText(html = "") {
   return normalizeForMatch(decodeEntities(withoutTags));
 }
 
+export const SCAN_SCOPES = ["title", "title_lead", "title_body", "all"];
+
+export function resolveScanScope(opts = {}) {
+  if (typeof opts.scanScope === "string" && SCAN_SCOPES.includes(opts.scanScope)) {
+    return opts.scanScope;
+  }
+  if (opts.titleOnly) return "title";
+  if (opts.includeComments) return "all";
+  return "title_body";
+}
+
 export function defaultConfig() {
   return {
     version: 2,
@@ -66,6 +77,7 @@ export function defaultConfig() {
     rules: [],
     allowRules: [],
     options: {
+      scanScope: "title_body",
       includeComments: false,
       titleOnly: false,
       renumber: true,
@@ -128,14 +140,16 @@ export function sanitizeConfig(raw) {
   }
 
   const opts = raw.options && typeof raw.options === "object" ? raw.options : {};
+  const scanScope = resolveScanScope(opts);
   return {
     version: 2,
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : null,
     rules,
     allowRules,
     options: {
-      includeComments: Boolean(opts.includeComments),
-      titleOnly: Boolean(opts.titleOnly),
+      scanScope,
+      includeComments: scanScope === "all",
+      titleOnly: scanScope === "title",
       renumber: opts.renumber !== false,
       caseSensitive: Boolean(opts.caseSensitive),
       statsInTitle: Boolean(opts.statsInTitle),
@@ -296,10 +310,16 @@ export function filterDescriptionHtml(descriptionHtml, options = {}) {
   const {
     blockRules = [],
     allowRules = [],
+    scanScope: explicitScope,
     includeComments = false,
     titleOnly = false,
     renumber = true,
   } = options;
+
+  const scanScope = resolveScanScope({ scanScope: explicitScope, includeComments, titleOnly });
+  const scanLead = scanScope !== "title";
+  const scanBody = scanScope === "title_body" || scanScope === "all";
+  const scanComments = scanScope === "all";
 
   const firstH2Index = descriptionHtml.search(/<h2\b/i);
   const preambleRaw = firstH2Index === -1 ? descriptionHtml : descriptionHtml.slice(0, firstH2Index);
@@ -343,42 +363,69 @@ export function filterDescriptionHtml(descriptionHtml, options = {}) {
     const commentsPartHtml = h3Index === -1 ? "" : sectionHtml.slice(h3Index);
 
     const leadText = htmlToPlainText(leadHtml);
-    const mainText = titleOnly ? "" : htmlToPlainText(mainPartHtml);
-    const mainUrls = titleOnly ? "" : extractHrefList(mainPartHtml);
-    const commentsText = titleOnly || !includeComments ? "" : htmlToPlainText(commentsPartHtml);
+    const mainText = scanBody ? htmlToPlainText(mainPartHtml) : "";
+    const mainUrls = scanBody ? extractHrefList(mainPartHtml) : "";
+    const commentsText = scanComments ? htmlToPlainText(commentsPartHtml) : "";
 
-    // titleOnly: only the <h2> story title is visible to block & allow rules.
-    const primaryText = titleOnly
-      ? storyTitle
-      : [storyTitle, leadText, mainText, mainUrls].filter(Boolean).join(" \n ");
-    const scanText = includeComments && !titleOnly
+    const primaryParts = [storyTitle];
+    if (scanLead && leadText) primaryParts.push(leadText);
+    if (scanBody && mainText) primaryParts.push(mainText);
+    if (scanBody && mainUrls) primaryParts.push(mainUrls);
+    const primaryText = primaryParts.join(" \n ");
+    const scanText = scanComments && commentsText
       ? `${primaryText} \n ${commentsText}`
       : primaryText;
 
     let hit = null;
-    let hitLocation = titleOnly ? "标题" : "标题/正文";
+    let hitLocation = "标题";
+    let excerptSource = storyTitle;
 
     if (blockRules.length > 0) {
       const allowed = findMatchingRule(scanText, allowRules);
       if (!allowed) {
-        const primaryHit = findMatchingRule(primaryText, blockRules);
-        if (primaryHit) {
-          hit = primaryHit;
-          if (!titleOnly) {
-            const hitRule = blockRules.find((r) => r.raw === primaryHit.rule);
-            if (hitRule && findMatchingRule(storyTitle, [hitRule])) {
-              hitLocation = "标题";
-            } else if (leadText && hitRule && findMatchingRule(leadText, [hitRule])) {
-              hitLocation = "导读/正文";
-            } else {
-              hitLocation = "正文段落";
+        const titleHit = findMatchingRule(storyTitle, blockRules);
+        if (titleHit) {
+          hit = titleHit;
+          hitLocation = "标题";
+          excerptSource = storyTitle;
+        } else if (scanLead && leadText) {
+          const leadHit = findMatchingRule(leadText, blockRules);
+          if (leadHit) {
+            hit = leadHit;
+            hitLocation = "顶部导读";
+            excerptSource = leadText;
+          }
+        }
+        if (!hit && scanBody) {
+          const bodyHit = mainText ? findMatchingRule(mainText, blockRules) : null;
+          if (bodyHit) {
+            hit = bodyHit;
+            hitLocation = "正文段落";
+            excerptSource = mainText;
+          } else if (mainUrls) {
+            const urlHit = findMatchingRule(mainUrls, blockRules);
+            if (urlHit) {
+              hit = urlHit;
+              hitLocation = "原文链接";
+              excerptSource = mainUrls;
             }
           }
-        } else if (!titleOnly && includeComments && commentsText) {
+        }
+        if (!hit && scanComments && commentsText) {
           const commentHit = findMatchingRule(commentsText, blockRules);
           if (commentHit) {
             hit = commentHit;
             hitLocation = "HN 评论区";
+            excerptSource = commentsText;
+          }
+        }
+        // Fallback for cross-field AND combo rules (e.g. term1 in title + term2 in lead/body)
+        if (!hit && scanScope !== "title") {
+          const combinedHit = findMatchingRule(scanText, blockRules);
+          if (combinedHit) {
+            hit = combinedHit;
+            hitLocation = scanLead && !scanBody ? "标题 + 顶部导读" : "标题/正文组合";
+            excerptSource = leadText || mainText || storyTitle;
           }
         }
       }
@@ -386,12 +433,6 @@ export function filterDescriptionHtml(descriptionHtml, options = {}) {
 
     if (hit) {
       removedStoryNumbers.add(storyNum);
-      const excerptSource =
-        hitLocation === "HN 评论区"
-          ? commentsText
-          : titleOnly
-            ? storyTitle
-            : `${storyTitle} · ${mainText}`;
       blockedStories.push({
         originalIndex: storyNum,
         title: storyTitle,
@@ -456,7 +497,7 @@ function unwrapXmlContent(rawInner) {
  */
 export function filterRssXml(xmlString, rawConfig = {}, { selfUrl = "" } = {}) {
   const cfg = sanitizeConfig(rawConfig);
-  const { includeComments, titleOnly, renumber, caseSensitive, statsInTitle } = cfg.options;
+  const { scanScope, includeComments, titleOnly, renumber, caseSensitive, statsInTitle } = cfg.options;
 
   const blockCompiled = compileRules(cfg.rules, { caseSensitive });
   const allowCompiled = compileRules(cfg.allowRules, { caseSensitive });
@@ -493,6 +534,7 @@ export function filterRssXml(xmlString, rawConfig = {}, { selfUrl = "" } = {}) {
     const filtered = filterDescriptionHtml(decodedDescHtml, {
       blockRules: blockCompiled.compiled,
       allowRules: allowCompiled.compiled,
+      scanScope,
       includeComments,
       titleOnly,
       renumber,

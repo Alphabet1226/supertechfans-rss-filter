@@ -418,11 +418,49 @@
       cursor: not-allowed;
     }
 
+    .scope-group {
+      margin-bottom: 16px;
+    }
+
+    .scope-segment {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--radius-md);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      max-width: 100%;
+    }
+
+    .scope-segment button {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .scope-segment button:hover {
+      color: var(--text);
+    }
+
+    .scope-segment button.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
     .scope-note {
       display: flex;
       align-items: center;
       gap: 8px;
-      margin-top: 14px;
+      margin-top: 10px;
       padding: 9px 13px;
       border-radius: var(--radius-sm);
       background: var(--surface-subtle);
@@ -764,15 +802,24 @@
 
         <div class="divider"></div>
 
+        <div class="scope-group">
+          <div class="section-head" style="margin-bottom: 8px;">
+            <span class="section-title">扫描范围</span>
+            <span class="hint">决定屏蔽词与白名单在每篇文章里检查哪些区域</span>
+          </div>
+          <div class="scope-segment" role="radiogroup" aria-label="扫描范围" id="scopeSegment">
+            <button type="button" data-scope="title">仅标题</button>
+            <button type="button" data-scope="title_lead">标题 + 顶部导读</button>
+            <button type="button" data-scope="title_body">标题 + 导读 + 正文</button>
+            <button type="button" data-scope="all">全文（含 HN 评论）</button>
+          </div>
+          <div class="scope-note" id="scopeNote">
+            <span class="scope-dot"></span>
+            <span id="scopeNoteText">当前扫描范围：标题 + 顶部导读</span>
+          </div>
+        </div>
+
         <div class="toggles">
-          <label class="toggle-item">
-            <input type="checkbox" id="optTitleOnly" />
-            只扫描标题（不扫导读、正文、链接与 HN 评论）
-          </label>
-          <label class="toggle-item">
-            <input type="checkbox" id="optIncludeComments" />
-            同时扫描 HN 评论区（防止评论歪楼误杀）
-          </label>
           <label class="toggle-item">
             <input type="checkbox" id="optRenumber" />
             自动重新编号保留的文章（1, 2, 3…）
@@ -785,11 +832,6 @@
             <input type="checkbox" id="optCaseSensitive" />
             区分大小写
           </label>
-        </div>
-
-        <div class="scope-note" id="scopeNote">
-          <span class="scope-dot"></span>
-          <span id="scopeNoteText">当前扫描范围：标题 + 导读 + 正文摘要</span>
         </div>
       </section>
 
@@ -853,6 +895,7 @@
         rules: [],
         allowRules: [],
         options: {
+          scanScope: "title_lead",
           includeComments: false,
           titleOnly: false,
           renumber: true,
@@ -1048,14 +1091,24 @@
       }
     }
 
+    function resolveScope(opts = {}) {
+      if (["title", "title_lead", "title_body", "all"].includes(opts.scanScope)) {
+        return opts.scanScope;
+      }
+      if (opts.titleOnly) return "title";
+      if (opts.includeComments) return "all";
+      return "title_body";
+    }
+
     function renderScopeNote() {
-      const opts = appState.config.options || {};
-      const scope = opts.titleOnly
-        ? "当前扫描范围：<strong>仅标题</strong>（白名单同样只匹配标题）"
-        : opts.includeComments
-          ? "当前扫描范围：<strong>标题 + 导读 + 正文 + HN 评论区</strong>"
-          : "当前扫描范围：<strong>标题 + 导读 + 正文摘要</strong>";
-      document.getElementById("scopeNoteText").innerHTML = scope;
+      const scope = resolveScope(appState.config.options || {});
+      const descriptions = {
+        title: "当前扫描范围：<strong>仅标题（h2）</strong> — 最严格，不看顶部导读与正文（像 Ask HN 等泛标题帖里的关键词不会触发）",
+        title_lead: "当前扫描范围：<strong>标题 + 顶部导读</strong> — 推荐；同时覆盖顶部一句话导读，且不扫长正文，大幅减少误杀",
+        title_body: "当前扫描范围：<strong>标题 + 顶部导读 + 正文摘要与链接</strong> — 覆盖整篇主体，不看底部 HN 评论区",
+        all: "当前扫描范围：<strong>全文（含 HN 评论区）</strong> — 标题、导读、正文与评论区任一处命中都会整块拦截",
+      };
+      document.getElementById("scopeNoteText").innerHTML = descriptions[scope] || descriptions.title_lead;
     }
 
     function renderConfig() {
@@ -1063,13 +1116,15 @@
       renderRuleChips("allowGrid", "allowRules", true);
 
       const opts = appState.config.options || {};
-      const titleOnly = Boolean(opts.titleOnly);
-      const commentsInput = document.getElementById("optIncludeComments");
+      const scope = resolveScope(opts);
+      opts.scanScope = scope;
 
-      document.getElementById("optTitleOnly").checked = titleOnly;
-      commentsInput.checked = titleOnly ? false : Boolean(opts.includeComments);
-      commentsInput.disabled = titleOnly;
-      commentsInput.closest(".toggle-item").classList.toggle("disabled", titleOnly);
+      document.querySelectorAll("[data-scope]").forEach((btn) => {
+        const active = btn.dataset.scope === scope;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-checked", active ? "true" : "false");
+      });
+
       document.getElementById("optRenumber").checked = opts.renumber !== false;
       document.getElementById("optStatsInTitle").checked = Boolean(opts.statsInTitle);
       document.getElementById("optCaseSensitive").checked = Boolean(opts.caseSensitive);
@@ -1339,9 +1394,18 @@
       addRulesFromInput("allowInput", "allowRules");
     });
 
+    document.querySelectorAll("[data-scope]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextScope = btn.dataset.scope;
+        appState.config.options.scanScope = nextScope;
+        appState.config.options.titleOnly = nextScope === "title";
+        appState.config.options.includeComments = nextScope === "all";
+        renderConfig();
+        schedulePersist();
+      });
+    });
+
     const optBindings = [
-      ["optTitleOnly", "titleOnly"],
-      ["optIncludeComments", "includeComments"],
       ["optRenumber", "renumber"],
       ["optStatsInTitle", "statsInTitle"],
       ["optCaseSensitive", "caseSensitive"],
@@ -1349,13 +1413,6 @@
     for (const [id, key] of optBindings) {
       document.getElementById(id).addEventListener("change", (e) => {
         appState.config.options[key] = e.target.checked;
-        if (key === "titleOnly") {
-          // 标题模式下评论区扫描没有意义，强制关闭避免状态自相矛盾
-          if (e.target.checked) appState.config.options.includeComments = false;
-          renderConfig();
-        } else {
-          renderScopeNote();
-        }
         schedulePersist();
       });
     }
